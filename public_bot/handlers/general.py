@@ -60,8 +60,8 @@ async def format_hof_project_text(hof: HallOfFame, db_session, total_count, curr
     TEXT = (
         f'🏛 <b>Зал славы: </b>{current_index + 1} из {total_count}\n\n'
         f'<b><a href="{html.escape(hof.project.link)}">{html.escape(hof.project.name)}</a></b> — {html.escape(hof.project.subtitle)}\n\n'
-        f'🥇 <b>Автор: {html.escape(hof.project.user.name)}</b>\n'
-        f'💬 <b>О себе: {html.escape(hof.project.user.about)}</b>\n'
+        f'🥇 <b>Автор:</b> {html.escape(hof.project.user.name)}\n'
+        f'💬 <b>О себе:</b> {html.escape(hof.project.user.about)}\n'
         f'<b><a href="{html.escape(hof.project.user.portfolio)}">🔗 Найти автора можно здесь</a></b>\n'
     )
 

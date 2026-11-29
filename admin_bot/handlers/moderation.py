@@ -63,6 +63,8 @@ async def process_reg_moderation_callback(callback: CallbackQuery, state: FSMCon
         })
         await redis_client.lpush("admin_public_moder_queue", payload)
 
+        await state.clear()
+
         status_text = "✅ Одобрено" if decision == "approved" else "❌ Отклонено"
         await callback.message.edit_text(f"{callback.message.html_text}\n\n<b>Статус: {status_text}</b>", parse_mode="HTML", disable_web_page_preview=True)
         await callback.answer("Решение отправлено!")
