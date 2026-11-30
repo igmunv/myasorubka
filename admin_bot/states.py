@@ -5,3 +5,8 @@ class RegRejectedState(StatesGroup):
 
 class ProjSubmitRejectState(StatesGroup):
     waiting_for_reason = State()
+
+class BroadcastState(StatesGroup):
+    waiting_for_text = State()
+    waiting_for_check = State()
+    waiting_for_test_confirm = State()
