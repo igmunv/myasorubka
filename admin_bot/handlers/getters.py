@@ -43,7 +43,7 @@ class IsAllowedUser(Filter):
 
 getters_router.message.filter(IsAllowedUser())
 
-@getters_router.message(F.text == "ЮЗЕРЫ")
+@getters_router.message(F.text == "🛂 Профили")
 async def handle_users_button(message: Message, state: FSMContext, db_session: AsyncSession) -> None:
 
     waiting_user: User = await get_next_waiting_user(db_session)
@@ -57,7 +57,7 @@ async def handle_users_button(message: Message, state: FSMContext, db_session: A
         await message.answer("пусто")
 
 
-@getters_router.message(F.text == "ПРОЕКТЫ")
+@getters_router.message(F.text == "🛂 Проекты")
 async def handle_projects_button(message: Message, state: FSMContext, db_session: AsyncSession) -> None:
 
     waiting_project: Project = await get_next_waiting_project(db_session)

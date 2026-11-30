@@ -16,3 +16,8 @@ async def get_next_waiting_user(session: AsyncSession) -> Optional[User]:
     )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
+
+
+async def get_all_user_ids(session: AsyncSession) -> list[int]:
+    result = await session.execute(select(User.id))
+    return list(result.scalars().all())
