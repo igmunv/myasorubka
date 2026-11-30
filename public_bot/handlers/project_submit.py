@@ -45,10 +45,26 @@ ITEMS_PER_PAGE = 4
 
 @project_submit_router.message(ProjectSubmitState(), F.text == "❌ Отмена")
 async def cmd_cancel(message: Message, state: FSMContext):
+
+    user_data = await state.get_data()
+    submit_type = user_data["submit_type"]
     await state.clear()
-    await message.answer("🙅‍♂️ <b>Отправка проекта отменена</b>", 
-                        parse_mode="HTML",
-                        reply_markup=get_main_keyboard())
+
+    if submit_type == "new":
+        await message.answer(
+            "🙅‍♂️ <b>Отправка проекта отменена</b>\n\n"
+            "Ты можешь вернуться к отправке проекта в любое время.",
+            parse_mode="HTML",
+            reply_markup=get_main_keyboard()
+        )
+    elif submit_type == "fix":
+        await message.answer(
+            "🙅‍♂️ <b>Редактирование проекта отменено</b>\n\n"
+            "Твой проект остался без изменений. Все прежние данные остались без изменений.",
+            parse_mode="HTML",
+            reply_markup=get_main_keyboard()
+        )
+        
 
 
 @project_submit_router.message(StateFilter(None), F.text == "🚀 Отправить проект")
@@ -60,41 +76,79 @@ async def cmd_send_project(message: Message, state: FSMContext, db_session: Asyn
 
         if user_project_count >= 3:
                 
-            await message.answer("⛔️ <b>Ты уже скинул 3 проекта (это максимум)!</b>\n\n"
-                                "Наберись терпения - скоро они отправятся на Мясорубку, и появятся новые слоты",
-                                parse_mode="HTML", reply_markup=get_my_projects_button())
+            await message.answer(
+                "⛔️ <b>Все 3 слота сейчас заняты!</b>\n\n"
+                "Но это не значит, что ты больше не можешь отправлять проекты.\n\n"
+                "✏️ Ты можешь редактировать любой свой проект.\n"
+                "🔄 Можешь заменить существующий проект на другой.\n"
+                "🏁 После участия проекта в батле его слот освободится для нового.\n\n"
+                "Загляни в раздел «Мои проекты» и выбери, что хочешь изменить!",
+                parse_mode="HTML",
+                reply_markup=get_my_projects_button()
+            )
 
         else:
             await state.set_state(ProjectSubmitState.waiting_for_start)
-            await message.answer("🔥 <b>Отлично! Начинаем оформлять твой проект на Мясорубку</b>\n" \
-                                f"(Доступно слотов: {str(3-user_project_count)} из 3)",
-                                parse_mode="HTML",
-                                reply_markup=get_cancel_keyboard())
 
-            await message.answer("<b>❗️Внимание: эти данные улетят в общий пост на канале</b>, поэтому заполняй всё без ошибок и так, чтобы народ реально хотел за тебя проголосовать\n\n"
-                                 "🎬 <b>Плюс</b> лучшие и самые интересные проекты могут попасть в видео на YouTube-канале <b><a href='https://www.youtube.com/@frac_chan'>@frac_chan</a> — даже если они не выиграют в батле!</b>", 
-                                parse_mode="HTML",
-                                reply_markup=get_go_keyboard(),
-                                disable_web_page_preview=True)
+            await state.update_data(submit_type="new")
+
+            await message.answer(
+                "🔥 <b>Отлично! Давай оформлять проект на Мясорубку!</b>\n\n"
+                "У тебя может быть до <b>3 проектов одновременно</b>. "
+                "Но это не лимит на всё время — участвовать в батлах можно сколько угодно раз!\n\n"
+                "📝 Ты можешь редактировать свои проекты и заменять их другими.\n"
+                "🔄 Если проект не прошёл модерацию, его можно исправить и отправить на повторную проверку. "
+                "Новый слот для этого не нужен!\n"
+                "🏁 После участия проекта в батле его слот освобождается — можешь добавить следующий проект.\n\n"
+                f"📦 <b>Свободно слотов: {3 - user_project_count} из 3.</b>",
+                parse_mode="HTML",
+                reply_markup=get_cancel_keyboard()
+            )
+
+            await message.answer(
+                "❗️ <b>Обрати внимание!</b>\n\n"
+                "Информация о проекте появится в общем посте на канале, "
+                "поэтому заполняй всё внимательно и понятно — "
+                "так аудитории будет проще оценить твой проект и проголосовать за него.\n\n"
+                "🎬 <b>Дополнительная возможность:</b> лучшие и самые интересные "
+                "проекты могут попасть в видео на YouTube-канале "
+                "<b><a href='https://www.youtube.com/@frac_chan'>frac_chan</a></b> "
+                "даже если не выиграют в батле!",
+                parse_mode="HTML",
+                reply_markup=get_go_keyboard(),
+                disable_web_page_preview=True
+            )
 
     elif user.status == UserStatus.WAIT:
         await message.answer(
-            "🕘 <b>Ожидай решения модераторов по регистрации</b>",
+            "🕘 <b>Твой профиль ещё на модерации!</b>\n\n"
+            "Пока модераторы не проверят и не одобрят твою регистрацию, "
+            "отправлять проекты на Мясорубку нельзя.\n\n"
+            "⏳ Дождись решения — я сообщу тебе о результате. "
+            "Как только профиль одобрят, ты сможешь отправить свой проект на батл! 🥊",
             parse_mode="HTML"
-            )
+        )
 
     elif user.status == UserStatus.FAIL:
 
         await message.answer(
-            "🔄 <b>Давай попробуем пройти регистрацию ещё раз?</b>\n\n",
+            "🔒 <b>Сначала нужно зарегистрироваться!</b>\n\n"
+            "Чтобы отправлять проекты на Мясорубку, необходимо пройти регистрацию "
+            "и получить одобрение модератора.\n\n"
+            "Твой профиль пока не прошёл модерацию. "
+            "Исправь его с учётом замечаний и отправь на повторную проверку.\n\n"
+            "🚀 Как только профиль одобрят, ты сможешь отправлять свои проекты на батлы!\n\n"
+            "👇 Давай попробуем пройти регистрацию ещё раз",
             parse_mode="HTML",
             reply_markup=get_registration_button()
-            )
+        )
         
     else:
         
         await message.answer(
-            "✋ <b>Чтобы получить доступ к отправке проектов, пройди короткий фейс-контроль (регистрацию)</b>\n\n",
+            "✋ <b>Чтобы отправлять проекты, сначала нужно создать профиль автора.</b>\n\n"
+            "Регистрация займёт пару минут. После одобрения профиля "
+            "сможешь участвовать в батлах Мясорубки! 🚀",
             parse_mode="HTML",
             reply_markup=get_registration_button()
         )
@@ -103,8 +157,6 @@ async def cmd_send_project(message: Message, state: FSMContext, db_session: Asyn
 @project_submit_router.callback_query(ProjectSubmitState.waiting_for_start, F.data == "go")
 async def process_go(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
     await state.set_state(ProjectSubmitState.waiting_for_category)
-
-    await state.update_data(submit_type="new")
 
     categories = await get_all_categories(session=db_session);
                 
@@ -171,7 +223,11 @@ async def process_no_category(callback: types.CallbackQuery, state: FSMContext):
 
     await callback.message.delete()
     await callback.message.answer(
-        "Выбран вариант «Нет подходящей категории». Можешь отправить запрос на добавление новой категории ему: @igmunv", reply_markup=get_main_keyboard()
+        "🤔 <b>Не нашёл подходящую категорию?</b>\n\n"
+        "Напиши @igmunv и предложи категорию для своего проекта. "
+        "Мы рассмотрим возможность её добавления.",
+        parse_mode="HTML",
+        reply_markup=get_main_keyboard()
     )
     await callback.answer()
 
@@ -256,8 +312,11 @@ async def process_yes_sub_category_confirm(callback: types.CallbackQuery, state:
 
     await state.set_state(ProjectSubmitState.waiting_for_name)
 
-    await callback.message.answer("3️⃣ <b>Название проекта:</b>",
-                                parse_mode="HTML", reply_markup=get_cancel_keyboard())
+    await callback.message.answer(
+        "3️⃣ <b>Как называется твой проект?</b>",
+        parse_mode="HTML",
+        reply_markup=get_cancel_keyboard()
+    )
 
 
 @project_submit_router.callback_query(ProjectSubmitState.waiting_for_sub_category_confirm, F.data == "confirm_no")
@@ -429,10 +488,16 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
 
         await callback.message.delete()
             
-        await callback.message.answer("⛔️ <b>Ты уже скинул 3 проекта (это максимум)!</b>\n\n"
-                            "Наберись терпения - скоро они отправятся на Мясорубку, и появятся новые слоты",
-                            parse_mode="HTML",
-                            reply_markup=get_main_keyboard())
+        await callback.message.answer(
+            "⛔️ <b>Все 3 слота сейчас заняты!</b>\n\n"
+            "Но это не значит, что ты больше не можешь отправлять проекты.\n\n"
+            "✏️ Ты можешь редактировать любой свой проект.\n"
+            "🔄 Можешь заменить существующий проект на другой.\n"
+            "🏁 После участия проекта в батле его слот освободится для нового.\n\n"
+            "Загляни в раздел «Мои проекты» и выбери, что хочешь изменить!",
+            parse_mode="HTML",
+            reply_markup=get_my_projects_button()
+        )
         await callback.answer()
         return
 
@@ -516,9 +581,16 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
 
     await callback.message.delete()
 
-    await callback.message.answer("⏳ <b>Проект отправлен на модерацию</b>\n\n",
-                        parse_mode="HTML",
-                        reply_markup=get_main_keyboard())
+    await callback.message.answer(
+        "⏳ <b>Проект отправлен на модерацию!</b>\n\n"
+        "Модераторы проверят информацию. После одобрения "
+        "проект попадёт в общую базу Мясорубки и будет ждать "
+        "отбора в один из будущих батлов.\n\n"
+        "📩 О результате проверки я сообщу.\n\n"
+        "🥊 И помни: ты можешь участвовать снова и снова!",
+        parse_mode="HTML",
+        reply_markup=get_main_keyboard()
+    )
 
     await callback.answer()
 
@@ -532,8 +604,11 @@ async def process_no_check_confirm(callback: types.CallbackQuery, state: FSMCont
 
     await state.set_state(ProjectSubmitState.waiting_for_name)
     
-    await callback.message.answer("3️⃣ <b>Название проекта:</b>",
-                                parse_mode="HTML", reply_markup=get_cancel_keyboard())
+    await callback.message.answer(
+        "3️⃣ <b>Как называется твой проект?</b>",
+        parse_mode="HTML",
+        reply_markup=get_cancel_keyboard()
+    )
 
     await callback.answer()
 
@@ -569,15 +644,36 @@ async def process_project_fix(callback: types.CallbackQuery, state: FSMContext, 
         await callback.message.answer("1️⃣ <b>Выбери категорию:</b>", reply_markup=keyboard, parse_mode="HTML")
 
     elif project.status == ProjectStatus.WAIT:
-        await callback.message.answer("🕘 <b>Пока проект не прошел модерацию его нельзя редактировать</b>", parse_mode="HTML")
+        await callback.message.answer(
+            "🕘 <b>Проект сейчас на модерации.</b>\n\n"
+            "Как только модераторы примут решение, ты сможешь "
+            "отредактировать его, если потребуется.",
+            parse_mode="HTML"
+        )
 
     elif project.status == ProjectStatus.ON_BATTLE:
-        await callback.message.answer("⛔️ <b>Проект находится на батле!</b> Его уже нельзя отредактировать", parse_mode="HTML")
+        await callback.message.answer(
+            "🥊 <b>Проект сейчас участвует в батле!</b>\n\n"
+            "Пока идёт голосование, редактировать его нельзя. "
+            "После завершения участия слот освободится, и ты сможешь "
+            "добавить новый проект.",
+            parse_mode="HTML"
+        )
 
     elif project.status == ProjectStatus.POST_BATTLE:
-        await callback.message.answer("⛔️ <b>Проект уже участвовал в батле!</b> Ты можешь закинуть новый", parse_mode="HTML")
+        await callback.message.answer(
+            "🏁 <b>Этот проект уже участвовал в батле!</b>\n\n"
+            "Его больше нельзя редактировать, но слот уже освобождён. "
+            "Можешь отправить новый проект на Мясорубку!",
+            parse_mode="HTML"
+        )
 
     else:
-        await callback.message.answer("⚠️ Ошибка process_project_fix", reply_markup=get_main_keyboard())
+        await callback.message.answer(
+            "⚠️ <b>Не удалось открыть редактирование проекта.</b>\n\n"
+            "Попробуй вернуться в «Мои проекты» и выбрать его ещё раз.",
+            parse_mode="HTML",
+            reply_markup=get_main_keyboard()
+        )
 
     await callback.answer()

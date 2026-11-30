@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload, joinedload
 
 from shared.db.models.hallfame import HallOfFame
 from shared.db.models.project import Category, Project, ProjectStatus, SubCategory
+from shared.db.models.user import User, UserStatus
 
 
 async def get_all_categories(session: AsyncSession) -> list[dict]:
@@ -140,6 +141,9 @@ async def get_user_projects(session: AsyncSession, user_id: int) -> list[Project
 async def get_hof_projects(session: AsyncSession) -> list[HallOfFame]:
     stmt = (
         select(HallOfFame)
+        .join(HallOfFame.project)
+        .join(Project.user)
+        .where(User.status == UserStatus.READY)
         .options(
             selectinload(HallOfFame.project).selectinload(Project.user)
         )

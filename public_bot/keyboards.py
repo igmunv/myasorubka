@@ -287,3 +287,11 @@ def get_halloffame_keyboard(current_index: int, total_count: int) -> InlineKeybo
         builder.row(*nav_buttons)
         
     return builder.as_markup()
+
+
+def get_edit_profile_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+
+    builder.button(text="✏️ Редактировать", callback_data="profile_edit")
+
+    return builder.as_markup()

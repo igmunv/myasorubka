@@ -26,9 +26,14 @@ profile_router = Router()
 async def cmd_profile(message: Message, state: FSMContext, db_session: AsyncSession, user: User):
 
     if user.status == UserStatus.NEW:
-        await message.answer(f"👤 Сначала нужно зарегистрироваться", 
-                             reply_markup=get_profile_keyboard(is_regstr=False)
-                            )
+        await message.answer(
+            "👤 <b>У тебя пока нет профиля на Мясорубке</b>\n\n"
+            "Создай профиль, чтобы отправлять свои проекты на батлы "
+            "и получать возможность продвигать их вместе с нашим комьюнити!\n\n"
+            "Регистрация займёт всего пару минут.",
+            parse_mode="HTML",
+            reply_markup=get_profile_keyboard(is_regstr=False)
+        )
 
     elif user.status == UserStatus.FAIL:
         record = await db_session.get(RegistrationModeration, message.from_user.id)
@@ -39,7 +44,8 @@ async def cmd_profile(message: Message, state: FSMContext, db_session: AsyncSess
                             f"Данные, которые ты вводил:\n\n"
                             f"👤 <b>Имя:</b> {html.escape(user.name)}\n"
                             f"💬 <b>О себе:</b> {html.escape(user.about)}\n"
-                            f'🔗 <b>Ссылка:</b> {html.escape(user.portfolio)}', 
+                            f'🔗 <b>Ссылка:</b> {html.escape(user.portfolio)}\n\n'
+                            f"✏️ Исправь данные и отправь профиль на повторную модерацию.", 
                             reply_markup=get_retry_registration_keyboard(),
                             parse_mode="HTML",
                             disable_web_page_preview=True
@@ -54,7 +60,7 @@ async def cmd_profile(message: Message, state: FSMContext, db_session: AsyncSess
                             f"💬 <b>О себе:</b> {html.escape(user.about)}\n"
                             f'<b><a href="{html.escape(user.portfolio)}">🔗 Найти меня можно здесь</a></b>\n\n'
                             f'⭐️ <b>Давайте поддержим автора и его проект!</b></blockquote>\n\n'
-                            f"💡 Пока профиль не прошел модерацию, его нельзя редактировать", 
+                            f"💡 Пока профиль не прошел модерацию, его нельзя редактировать. Я сообщу решение модерации.", 
                             parse_mode="HTML",
                             disable_web_page_preview=True
                         )
@@ -87,7 +93,9 @@ async def process_butt_profile_edit(callback: types.CallbackQuery, state: FSMCon
 
     elif user.status == UserStatus.WAIT:
         await callback.message.answer(
-            "⏳ <b>Профиль находится на проверке!</b>\n\nДождись решения модератора. Пока профиль проверяется, вносить изменения нельзя",
+            "⏳ <b>Профиль ещё на модерации!</b>\n\n"
+            "Дождись решения модератора. Пока проверка не завершена, "
+            "редактировать профиль нельзя.",
             parse_mode="HTML"
         )
 
@@ -95,10 +103,15 @@ async def process_butt_profile_edit(callback: types.CallbackQuery, state: FSMCon
 
         await state.set_state(RegistrationState.waiting_for_start)
 
+        await state.update_data(is_edit=True)
+
         await send_cancel_keyboard(callback.message)
         
         await callback.message.answer(
-            "🔥 <b>Если твой проект победит — этот профиль улетит в отдельный пост на весь канал!</b> Заполняй сразу красиво и без ошибок, чтобы забрать максимум трафика",
+            "✏️ <b>Давай обновим твой профиль!</b>\n\n"
+            "Если твой проект победит, именно эта информация появится "
+            "в посте о победителе на канале.\n\n"
+            "🔥 Сделай так, чтобы аудитории было интересно узнать тебя!",
             parse_mode="HTML",
             reply_markup=get_go_keyboard()
         )
@@ -146,8 +159,12 @@ async def process_butt_my_projects(callback: types.CallbackQuery, state: FSMCont
     projects = await get_user_projects(db_session, callback.from_user.id)
 
     if not projects:
-        await callback.message.answer("🦗 <b>У тебя пока нет ни одного добавленного проекта</b>",
-        parse_mode="HTML")
+        await callback.message.answer(
+            "📂 <b>У тебя пока нет добавленных проектов</b>\n\n"
+            "Отправь проект на Мясорубку — "
+            "и он появится здесь!",
+            parse_mode="HTML"
+        )
         await callback.answer()
         return
         
