@@ -30,12 +30,23 @@ async def start_notification_worker(bot: Bot):
 
                     # Шлем сообщение пользователю
                     if decision == "approved":
-                        await bot.send_message(user_id, "🛂 Фейс-контроль пройден!\n\nТеперь ты можешь отправлять свои проекты на мясорубку 📁🥩")
+                        await bot.send_message(
+                            user_id,
+                            "🎉 <b>Твой профиль одобрен!</b>\n\n"
+                            "Теперь ты можешь отправлять свои проекты на Мясорубку! 🚀\n\n"
+                            "Переходи к отправке проекта и заявляй о себе нашему комьюнити 🥩",
+                            parse_mode="HTML"
+                        )
                     else:
-                        await bot.send_message(user_id, f"❌ К сожалению, фейс-контроль не пройден:\n\n<blockquote>{reason}</blockquote>\n\n"
-                                               "Поправь это и попробуй ещё раз 👇", 
-                                               parse_mode="HTML",
-                                               reply_markup=get_retry_registration_keyboard())
+                        await bot.send_message(
+                            user_id,
+                            "❌ <b>Профиль пока не прошёл модерацию</b>\n\n"
+                            "Причина:\n"
+                            f"<blockquote>{html.escape(str(reason))}</blockquote>\n\n"
+                            "Исправь указанные недочёты и отправь профиль на проверку ещё раз 👇",
+                            parse_mode="HTML",
+                            reply_markup=get_retry_registration_keyboard()
+                        )
 
                 if _type == "project_submit":
 
@@ -50,18 +61,30 @@ async def start_notification_worker(bot: Bot):
                     project_info = f'<a href="{html.escape(project_link)}">{html.escape(project_name)}</a>'
 
                     if decision == "approved":
-                        await bot.send_message(user_id, f"✅ <b>Проект {project_info} принят!</b>",
-                                                parse_mode="HTML", 
-                                                reply_markup=get_my_projects_button(),
-                                               disable_web_page_preview=True)
+                        await bot.send_message(
+                            user_id,
+                            f"🎉 <b>Проект {project_info} одобрен!</b>\n\n"
+                            "Он добавлен в общую базу Мясорубки и теперь ждёт "
+                            "автоматического отбора в один из будущих батлов.\n\n"
+                            "📩 Если проект попадёт в батл, бот сообщит тебе об этом.\n"
+                            "А пока можешь заглянуть в «Мои проекты» и посмотреть его статус!",
+                            parse_mode="HTML",
+                            reply_markup=get_my_projects_button(),
+                            disable_web_page_preview=True
+                        )
                         
                     else:
-                        await bot.send_message(user_id, f"❌ <b>К сожалению, проект {project_info} не прошёл модерацию</b>:\n\n"
-                                               f"<blockquote>{html.escape(reason)}</blockquote>\n\n"
-                                               "Исправь причину отказа и попробуй ещё раз 👇",
-                                               parse_mode="HTML",
-                                               reply_markup=get_fix_project_button(project_id=project_id),
-                                               disable_web_page_preview=True)
+                        await bot.send_message(
+                            user_id,
+                            f"❌ <b>Проект {project_info} не прошёл модерацию</b>\n\n"
+                            f"<b>Причина:</b>\n"
+                            f"<blockquote>{html.escape(reason)}</blockquote>\n\n"
+                            "✏️ Исправь проект с учётом замечаний и отправь его на повторную модерацию.\n\n"
+                            "Новый проект создавать не нужно — этот слот останется за тобой.",
+                            parse_mode="HTML",
+                            reply_markup=get_fix_project_button(project_id=project_id),
+                            disable_web_page_preview=True
+                        )
                     
         except Exception as e:
             print(f"Ошибка в воркере уведомлений: {e}")

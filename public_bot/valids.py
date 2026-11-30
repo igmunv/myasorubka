@@ -1,5 +1,6 @@
 import re, validators
 from urllib.parse import urlparse
+import emoji
 
 
 INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200d\ufeff\u2800]")
@@ -26,7 +27,7 @@ def normalize_text(text: str, capitalize_leading_ru: bool = True, ensure_trailin
     return cleaned
 
 
-def validate_text(text: str, min_len: int, max_len: int,forbid_links: bool = True,) -> str | None:
+def validate_text(text: str, min_len: int, max_len: int,forbid_links: bool = True, forbid_emoji: bool = True,) -> str | None:
     """
         Возвращает текст причины отказа для шаблона '❗️ Не могу принять ответ: {reason}\n\nПопробуй ещё раз:'
         или None, если текст прошёл проверку.
@@ -34,6 +35,9 @@ def validate_text(text: str, min_len: int, max_len: int,forbid_links: bool = Tru
 
     if "\n" in text:
         return "пиши сплошным текстом без переносов строк"
+
+    if forbid_emoji and emoji.emoji_count(text) > 0:
+        return "убери эмодзи из текста"
 
     if forbid_links and LINK_OR_MENTION_RE.search(text):
         return "не пиши ссылки и @username здесь — для ссылки есть свой шаг"
