@@ -47,7 +47,7 @@ async def handle_broadcast_button(message: Message, state: FSMContext, db_sessio
                          reply_markup=get_cancel_keyboard(), parse_mode="HTML")
 
 
-@broadcast_router.message(BroadcastState.waiting_for_text)
+@broadcast_router.message(BroadcastState.waiting_for_text, F.text != "❌ Отмена")
 async def handle_broadcast_text_button(message: Message, state: FSMContext, db_session: AsyncSession) -> None:
 
     await state.set_state(BroadcastState.waiting_for_check)
@@ -56,7 +56,7 @@ async def handle_broadcast_text_button(message: Message, state: FSMContext, db_s
 
     await state.update_data(text=text)
 
-    await message.answer("🔍 <b>Вот твой текст. Проверь его, всё верно?</b>", parse_mode="HTML")
+    await message.answer("🔍 <b>Вот твой текст. Проверь его, всё верно?</b>", parse_mode="HTML", disable_web_page_preview=True)
 
     await message.answer(text, reply_markup=get_yes_no_keyboard(), parse_mode="HTML")
 
@@ -72,7 +72,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
     public_bot = get_public_bot()
 
     try:
-        await public_bot.send_message(callback.from_user.id, text, parse_mode="HTML")
+        await public_bot.send_message(callback.from_user.id, text, parse_mode="HTML", disable_web_page_preview=True)
 
         await callback.message.answer("🔍 <b>Мясорубыч прислал тебе сообщение. Проверь его, всё верно?</b>", parse_mode="HTML", reply_markup=get_yes_no_keyboard())
     except Exception as e:
@@ -117,7 +117,7 @@ async def process_yes_test_confirm(callback: types.CallbackQuery, state: FSMCont
 
     await callback.message.answer(
         f"📢 <b>Запускаю массовую рассылку на {len(user_ids)} пользователей!</b>",
-        parse_mode="HTML",
+        parse_mode="HTML",reply_markup=get_main_admin_keyboard()
     )
 
     start_background_task(
@@ -177,7 +177,7 @@ async def broadcast_handler(admin_id: int, user_ids: list[int], text: str, bot: 
         except TelegramRetryAfter as e:
             await asyncio.sleep(e.retry_after + 0.5)
             try:
-                await bot.send_message(chat_id=user_id, text=text, parse_mode="HTML")
+                await bot.send_message(chat_id=user_id, text=text, parse_mode="HTML", disable_web_page_preview=True)
                 sent += 1
             except TelegramAPIError:
                 blocked += 1
