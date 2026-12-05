@@ -24,8 +24,11 @@ from shared.db.models.battle import Battle
 from shared.db.requests.project import get_projects_ready_battle
 from shared.db.requests.battle import get_latest_battle, count_battle_projects_by_sub_category, count_user_battle_participations, get_battle_users, count_battle_projects_by_category
 
+from shared.db.conn import async_session_maker
+
 from collections import defaultdict
 import logging
+import asyncio
 
 
 logger = logging.getLogger(__name__)
@@ -344,5 +347,20 @@ def filter_cats_min_projects(
     return result
 
 
+async def main():
+
+    async with async_session_maker() as session:
+        projects = await select_battle_projects(session)
+
+        for project in projects:
+            print()
+            print(f"category | {project.category.name}\n"
+                f"subcategory | {project.sub_category.name}\n"
+                f"project | {project.id} : {project.name}\n"
+                f"user | {project.user_id} : {project.user.name}\n"
+                )
+            print()
+
+
 if __name__ == "__main__":
-    pass
+    asyncio.run(main)
