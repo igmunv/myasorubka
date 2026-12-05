@@ -4,7 +4,6 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram import Bot
-from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter, TelegramAPIError
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,16 +14,16 @@ from shared.config import config
 from shared.db.requests.user import get_all_user_ids
 
 from shared.services.broadcast import run_broadcast
+from shared.services.tasks import start_background_task
 
 from aiogram.filters import Filter
 
 from keyboards import get_cancel_keyboard, get_yes_no_keyboard, get_main_admin_keyboard
 
-import html, asyncio, logging
+import html
 
 
 broadcast_router = Router()
-background_tasks: set[asyncio.Task] = set()
 
 
 ALLOWED_USER_IDS = [config.superuser_tg_id]
@@ -158,10 +157,3 @@ def get_public_bot() -> Bot:
     proxy_url = config.proxy_url.get_secret_value() if config.proxy_url else None
     session = AiohttpSession(proxy=proxy_url) if proxy_url else None
     return Bot(token=config.public_bot_token.get_secret_value(), session=session)
-
-
-def start_background_task(coro) -> asyncio.Task:
-    task = asyncio.create_task(coro)
-    background_tasks.add(task)
-    task.add_done_callback(background_tasks.discard)
-    return task
