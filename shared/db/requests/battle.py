@@ -15,20 +15,16 @@ from collections.abc import Sequence
 async def create_battle(
     session: AsyncSession,
     number: int,
-    link: str,
     category_id: int,
     project_ids: Sequence[int],
     theme: str | None = None,
-    sub_category_id: int | None = None,
-    date: datetime.date | None = None,
+    sub_category_id: int | None = None
 ) -> Battle:
-    battle_date = date if date is not None else datetime.date.today()
+
     unique_project_ids = list(dict.fromkeys(project_ids))
 
     battle = Battle(
         number=number,
-        date=battle_date,
-        link=link,
         theme=theme,
         category_id=category_id,
         sub_category_id=sub_category_id,
@@ -60,7 +56,7 @@ async def get_latest_battle(session: AsyncSession) -> Battle | None:
         .options(
             selectinload(Battle.project_links).selectinload(BattleProject.project),
         )
-        .order_by(Battle.date.desc(), Battle.id.desc())
+        .order_by(Battle.published_at.desc(), Battle.id.desc())
         .limit(1)
     )
     result = await session.execute(stmt)

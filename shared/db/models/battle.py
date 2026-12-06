@@ -1,12 +1,18 @@
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from shared.db.models.base import Base
 from shared.db.models.project import Project, Category, SubCategory
-from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, Integer, Text, UniqueConstraint
-import datetime
+from sqlalchemy import BigInteger, DateTime, Date, ForeignKey, Integer, Text, UniqueConstraint, func, Enum as SQLEnum
+import datetime, enum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from shared.db.models.project import Project
+
+
+class BattleStatus(str, enum.Enum):
+    DRAFT = "draft" # собран, но не опубликован
+    ACTIVE = "active" # идет
+    FINISHED = "finished" # завершен
 
 
 class Battle(Base):
@@ -14,9 +20,31 @@ class Battle(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     number: Mapped[int] = mapped_column(Integer, nullable=False)
-    date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
-    link: Mapped[str] = mapped_column(Text, nullable=False)
+
+    review_post_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    poll_post_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    status: Mapped[BattleStatus] = mapped_column(
+        SQLEnum(BattleStatus), 
+        default=BattleStatus.DRAFT, 
+        nullable=False
+    )
+    
     theme: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+    published_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    ends_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
 
     category_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("categories.id"), nullable=False

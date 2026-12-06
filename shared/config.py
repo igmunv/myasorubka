@@ -7,9 +7,12 @@ class Settings(BaseSettings):
     admin_bot_token: SecretStr
     public_bot_token: SecretStr
     manager_bot_token: SecretStr
+    channel_bot_token: SecretStr
 
     superuser_tg_id: int
     secret_spons_tg_id: int
+
+    channel_tg_id: int
 
     postgres_user: SecretStr
     postgres_password: SecretStr
