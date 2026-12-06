@@ -36,13 +36,4 @@ async def cmd_start(message: Message, state: FSMContext):
 async def handle_users_button(message: Message, state: FSMContext, db_session: AsyncSession) -> None:
     await message.answer(f"Создаю...")
 
-    btl_info = await battle.create(db_session)
-
-    if not btl_info:
-        await message.answer(f"Не получилось :(")
-
-    new_battle = btl_info["battle"]
-    projects = btl_info["projects"]
-
-    battle_text = await battle.text_gen(new_battle, projects)
-    await message.answer(battle_text, parse_mode="HTML", disable_web_page_preview=True)
+    await battle.publish(db_session)
