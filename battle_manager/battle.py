@@ -3,7 +3,7 @@ import project_selector
 from shared.db.conn import async_session_maker
 
 from shared.db.models.user import User, UserStatus
-from shared.db.models.project import Project
+from shared.db.models.project import Project, ProjectStatus
 from shared.db.models.battle import Battle, BattleStatus
 
 from shared.db.requests.battle import create_battle, get_latest_finished_battle, get_latest_active_battle, add_battle_winner
@@ -32,6 +32,9 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)-8s | %(name)s:%(lineno)d | %(message)s",
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 async def main():
@@ -197,12 +200,15 @@ async def finish(db_session: AsyncSession, battle_id: int = None) -> dict:
     # завершает самый последний активный батл, если не передан явно в аргументах
     # возвращает победителя, и остальные проекты
 
+    logger.info("get latest active battle")
     latest_battle: Battle = await get_latest_active_battle(db_session)
 
     if not latest_battle:
+        logger.info("latest battle = None")
         return
-
+    
     # получает результаты опроса
+    logger.info("get poll results")
     channel_bot = create_bot(config.channel_bot_token.get_secret_value())
     poll_post: Message = await channel_bot.forward_message(chat_id=config.service_channel_tg_id, 
                                                            from_chat_id=config.channel_tg_id, 
@@ -210,12 +216,13 @@ async def finish(db_session: AsyncSession, battle_id: int = None) -> dict:
     poll_info: Poll = poll_post.poll
 
     if not poll_info or not poll_info.is_closed:
-        print("Опрос ещё не закрыт, результаты скрыты")
+        logger.info("poll is not closed. result is not found")
         await channel_bot.session.close()
         return
 
     # получаем проекты батла
     # проекты уже отсортированы по позиции
+    logger.info("get battle projects")
     projects: list[Project] = [link.project for link in latest_battle.project_links]
 
     results = [
@@ -239,6 +246,10 @@ async def finish(db_session: AsyncSession, battle_id: int = None) -> dict:
     )
 
     await channel_bot.session.close()
+
+    # меняем статусы проектов
+    for proj in projects:
+        proj.status = ProjectStatus.POST_BATTLE
 
     # меняет статус батла на финиш
     latest_battle.status = BattleStatus.FINISHED
