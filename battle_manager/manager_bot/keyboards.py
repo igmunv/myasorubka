@@ -11,10 +11,11 @@ def get_main_keyboard() -> ReplyKeyboardMarkup:
     builder = ReplyKeyboardBuilder()
     
     builder.button(text="Новый Батл")
+    builder.button(text="Закончить Батл")
     
     # builder.button(text="🏆 Зал славы")
     # builder.button(text="👤 Профиль")
     
-    # builder.adjust(1, 2)
+    builder.adjust(1, 1)
     
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)

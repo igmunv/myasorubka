@@ -25,8 +25,14 @@ async def run_broadcast(report_chat_id: int, user_ids: list[int], text: str, wor
         except TelegramForbiddenError:
             # Пользователь заблокировал бота или удалил чат
             blocked += 1
-        except TelegramAPIError as e:
-            logging.warning("Ошибка отправки пользователю %s: %s", user_id, e)
+        except TelegramAPIError as err:
+            logging.warning(
+                "Ошибка отправки пользователю %s: %r (cause=%r)",
+                user_id,
+                err,
+                err.__cause__,
+                exc_info=True,
+            )
 
     if report_bot:
         await report_bot.send_message(report_chat_id, f"🏁 Рассылка завершена!\n\nОтправлено: {sent}\nНедоступно/заблокировано: {blocked}")
