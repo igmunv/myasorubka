@@ -16,9 +16,10 @@ def get_main_admin_keyboard() -> ReplyKeyboardMarkup:
     builder.button(text="🛂 Профили")
     builder.button(text="🛂 Проекты")
     builder.button(text="📢 Рассылка")
+    builder.button(text="↩️ Отозвать")
     builder.button(text="📁 Проекты")
     
-    builder.adjust(2, 1, 1)
+    builder.adjust(2, 2, 1)
     
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
 

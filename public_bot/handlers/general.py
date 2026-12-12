@@ -11,9 +11,9 @@ from keyboards import get_cancel_keyboard, get_main_keyboard, get_halloffame_key
 from keyboards import HallOfFamePaginationCallback
 
 from shared.db.models.user import User, UserStatus
-from shared.db.requests.project import get_hof_projects
+from shared.db.models.battle import BattleWinner
 
-from shared.db.models.hallfame import HallOfFame
+from shared.db.requests.battle import get_battle_winners
 
 import html
 
@@ -33,18 +33,18 @@ async def cmd_start(message: Message, state: FSMContext, db_session: AsyncSessio
 
 @general_router.message(StateFilter(None), F.text == "🏆 Зал славы")
 async def cmd_hof(message: Message, state: FSMContext, db_session: AsyncSession):
-    projects = await get_hof_projects(db_session)
+    winners = await get_battle_winners(db_session)
         
-    if not projects:
+    if not winners:
         await message.answer("🦗 <b>Зал славы пуст...</b>", show_alert=True, parse_mode="HTML")
         return
         
     current_index = 0
-    current_project = projects[current_index]
+    current_project = winners[current_index]
     
     # 4. Формируем текст и клавиатуру с помощью наших функций из прошлого шага
-    text = await format_hof_project_text(current_project, db_session, len(projects), current_index=current_index)
-    keyboard = get_halloffame_keyboard(current_index, len(projects))
+    text = await format_hof_project_text(current_project, db_session, len(winners), current_index=current_index)
+    keyboard = get_halloffame_keyboard(current_index, len(winners))
     
     # 5. Отправляем сообщение пользователю
     await message.answer(
@@ -55,7 +55,7 @@ async def cmd_hof(message: Message, state: FSMContext, db_session: AsyncSession)
     )
 
 
-async def format_hof_project_text(hof: HallOfFame, db_session, total_count, current_index) -> str:
+async def format_hof_project_text(hof: BattleWinner, db_session, total_count, current_index) -> str:
 
     TEXT = (
         f'🏛 <b>Зал славы: </b>{current_index + 1} из {total_count}\n\n'
@@ -73,10 +73,10 @@ async def process_pagination(callback: types.CallbackQuery, callback_data: HallO
     user_id = callback.from_user.id
     target_index = callback_data.index
     
-    projects = await get_hof_projects(db_session)
+    projects = await get_battle_winners(db_session)
     
     if not projects:
-        await callback.answer("🦗 Зал славы пуст...", show_alert=True)
+        await callback.answer("🦗 <b>Зал славы пуст...</b>", show_alert=True)
         return
 
     if target_index >= len(projects):

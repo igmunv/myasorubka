@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     secret_spons_tg_id: int
 
     channel_tg_id: int
+    service_channel_tg_id: int
 
     postgres_user: SecretStr
     postgres_password: SecretStr

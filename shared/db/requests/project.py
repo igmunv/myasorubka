@@ -4,7 +4,6 @@ from sqlalchemy import desc, func, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, joinedload
 
-from shared.db.models.hallfame import HallOfFame
 from shared.db.models.project import Category, Project, ProjectStatus, SubCategory
 from shared.db.models.user import User, UserStatus
 
@@ -136,21 +135,6 @@ async def get_user_projects(session: AsyncSession, user_id: int) -> list[Project
     )
     result = await session.execute(stmt)
     return result.scalars().all()
-
-
-async def get_hof_projects(session: AsyncSession) -> list[HallOfFame]:
-    stmt = (
-        select(HallOfFame)
-        .join(HallOfFame.project)
-        .join(Project.user)
-        .where(User.status == UserStatus.READY)
-        .options(
-            selectinload(HallOfFame.project).selectinload(Project.user)
-        )
-        .order_by(HallOfFame.created_at.desc())
-    )
-    result = await session.execute(stmt)
-    return list(result.scalars().all())
 
 
 async def get_all_projects(session: AsyncSession) -> list[Project]:

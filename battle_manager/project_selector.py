@@ -22,7 +22,7 @@ from shared.db.models.project import Project
 from shared.db.models.battle import Battle
 
 from shared.db.requests.project import get_projects_ready_battle
-from shared.db.requests.battle import get_latest_battle, count_battle_projects_by_sub_category, count_user_battle_participations, get_battle_users, count_battle_projects_by_category
+from shared.db.requests.battle import get_latest_finished_battle, count_battle_projects_by_sub_category, count_user_battle_participations, get_battle_users, count_battle_projects_by_category
 
 from shared.db.conn import async_session_maker
 
@@ -54,7 +54,7 @@ async def select_battle_projects(db_session: AsyncSession) -> dict:
 
     # Получаем последний батл
     logger.info(f"get latest battle")
-    latest_battle: Battle = await get_latest_battle(db_session)
+    latest_battle: Battle = await get_latest_finished_battle(db_session)
 
     # Авторы участвовавшие в прошлом батле
     if latest_battle:

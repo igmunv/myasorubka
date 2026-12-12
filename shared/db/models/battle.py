@@ -64,6 +64,7 @@ class Battle(Base):
     project_links: Mapped[list["BattleProject"]] = relationship(
         back_populates="battle",
         cascade="all, delete-orphan",
+        order_by="BattleProject.position"
     )
 
 
@@ -77,6 +78,22 @@ class BattleProject(Base):
         BigInteger, ForeignKey("projects.id", ondelete="RESTRICT"), primary_key=True
     )
 
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
     battle: Mapped["Battle"] = relationship(back_populates="project_links")
     project: Mapped["Project"] = relationship(back_populates="battle_links")
 
+
+class BattleWinner(Base):
+    __tablename__ = "battle_winners"
+
+    battle_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("battles.id", ondelete="CASCADE"), primary_key=True
+    )
+    project_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("projects.id", ondelete="RESTRICT"), primary_key=True
+    )
+
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime, server_default=func.now())
+
+    project: Mapped["Project"] = relationship()

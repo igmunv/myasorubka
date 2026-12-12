@@ -33,7 +33,14 @@ async def cmd_start(message: Message, state: FSMContext):
 
 
 @general_router.message(F.text == "Новый Батл")
-async def handle_users_button(message: Message, state: FSMContext, db_session: AsyncSession) -> None:
+async def handle_new_battle_button(message: Message, state: FSMContext, db_session: AsyncSession) -> None:
     await message.answer(f"Создаю...")
 
     await battle.publish(db_session)
+
+
+@general_router.message(F.text == "Закончить Батл")
+async def handle_end_battle_button(message: Message, state: FSMContext, db_session: AsyncSession) -> None:
+    await message.answer(f"Заканчиваю...")
+
+    await battle.public_result(db_session)

@@ -2,10 +2,11 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from shared.db.models.project import Project, ProjectStatus
-from shared.db.models.battle import Battle, BattleProject
-from shared.db.models.user import User
+from shared.db.models.battle import Battle, BattleProject, BattleStatus, BattleWinner
+from shared.db.models.user import User, UserStatus
 from shared.db.models.project import Project
 
 import datetime
@@ -21,6 +22,8 @@ async def create_battle(
     sub_category_id: int | None = None
 ) -> Battle:
 
+    # в каком порядке пришли проекты в project_ids такой position у проекта и будет
+
     unique_project_ids = list(dict.fromkeys(project_ids))
 
     battle = Battle(
@@ -29,8 +32,8 @@ async def create_battle(
         category_id=category_id,
         sub_category_id=sub_category_id,
         project_links=[
-            BattleProject(project_id=project_id)
-            for project_id in unique_project_ids
+            BattleProject(project_id=project_id, position=pos)
+            for pos, project_id in enumerate(unique_project_ids, start=1)
         ],
     )
 
@@ -49,14 +52,30 @@ async def create_battle(
     return battle
 
 
-async def get_latest_battle(session: AsyncSession) -> Battle | None:
-    """ Возвращает последний батл """
+async def get_latest_active_battle(session: AsyncSession) -> Battle | None:
+    """ Возвращает последний активный батл """
     stmt = (
         select(Battle)
         .options(
-            selectinload(Battle.project_links).selectinload(BattleProject.project),
+            selectinload(Battle.project_links).selectinload(BattleProject.project).selectinload(Project.user),
         )
         .order_by(Battle.published_at.desc(), Battle.id.desc())
+        .where(Battle.status == BattleStatus.ACTIVE)
+        .limit(1)
+    )
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+async def get_latest_finished_battle(session: AsyncSession) -> Battle | None:
+    """ Возвращает последний завершенный батл """
+    stmt = (
+        select(Battle)
+        .options(
+            selectinload(Battle.project_links).selectinload(BattleProject.project).selectinload(Project.user),
+        )
+        .order_by(Battle.published_at.desc(), Battle.id.desc())
+        .where(Battle.status == BattleStatus.FINISHED)
         .limit(1)
     )
     result = await session.execute(stmt)
@@ -122,3 +141,45 @@ async def get_battle_users(
     )
     result = await session.execute(stmt)
     return list(result.scalars().all())
+
+
+async def get_battle_winners(session: AsyncSession) -> list[BattleWinner]:
+    stmt = (
+        select(BattleWinner)
+        .join(BattleWinner.project)
+        .join(Project.user)
+        .where(User.status == UserStatus.READY)
+        .options(
+            selectinload(BattleWinner.project).selectinload(Project.user)
+        )
+        .order_by(BattleWinner.created_at.desc())
+    )
+    result = await session.execute(stmt)
+    return list(result.scalars().all())
+
+
+async def add_battle_winner(
+    session: AsyncSession,
+    battle_id: int,
+    project_id: int,
+) -> BattleWinner | None:
+    stmt = (
+        pg_insert(BattleWinner)
+        .values(battle_id=battle_id, project_id=project_id)
+        .on_conflict_do_nothing(index_elements=["battle_id", "project_id"])
+        .returning(BattleWinner)
+    )
+    result = await session.execute(stmt)
+    winner = result.scalar_one_or_none()
+
+    # Если запись уже существовала, returning вернёт None — дочитываем её при необходимости
+    if winner is None:
+        existing = await session.execute(
+            select(BattleWinner).where(
+                BattleWinner.battle_id == battle_id,
+                BattleWinner.project_id == project_id,
+            )
+        )
+        winner = existing.scalar_one_or_none()
+
+    return winner
