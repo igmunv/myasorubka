@@ -350,7 +350,13 @@ def filter_cats_min_projects(
 async def main():
 
     async with async_session_maker() as session:
-        projects = await select_battle_projects(session)
+        projs_info = await select_battle_projects(session)
+
+        if not projs_info:
+            print("projs_info = None")
+            return
+
+        projects: list[Project] = projs_info["projects"]
 
         for project in projects:
             print()
@@ -363,4 +369,4 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main)
+    asyncio.run(main())
