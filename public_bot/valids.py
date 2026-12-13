@@ -6,6 +6,7 @@ import emoji
 INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200d\ufeff\u2800]")
 HORIZONTAL_SPACE_RE = re.compile(r"[^\S\n\r]+")
 HAS_ALNUM_RE = re.compile(r"[a-zA-Zа-яА-ЯёЁ0-9]")
+FORBIDDEN_CHARS_RE = re.compile(r'[^a-zA-Zа-яА-ЯёЁ0-9 \-\(\)!?;"\'«»,./]')
 LINK_OR_MENTION_RE = re.compile(
     r"(https?://\S+|www\.\S+|t\.me/\S+|@[a-zA-Z0-9_]{3,})",
     re.IGNORECASE,
@@ -19,7 +20,8 @@ def normalize_text(text: str, capitalize_leading_ru: bool = True, ensure_trailin
     cleaned = cleaned.rstrip(".").strip()
 
     if ensure_trailing_dot and cleaned:
-        cleaned = f"{cleaned}."
+        if cleaned[-1] != "!" and cleaned[-1] != "?":
+            cleaned = f"{cleaned}."
 
     if capitalize_leading_ru and CYRILLIC_LOWER_RE.match(cleaned):
         cleaned = cleaned[0].upper() + cleaned[1:]
@@ -44,6 +46,9 @@ def validate_text(text: str, min_len: int, max_len: int,forbid_links: bool = Tru
 
     if not HAS_ALNUM_RE.search(text):
         return "не увидел ни одной буквы"
+
+    if FORBIDDEN_CHARS_RE.search(text):
+        return "в тексте есть недопустимые символы"
 
     if len(text) < min_len:
         return f"слишком коротко (минимум {min_len} симв., сейчас {len(text)})"
