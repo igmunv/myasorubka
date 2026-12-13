@@ -2,7 +2,7 @@ import project_selector
 
 from shared.db.conn import async_session_maker
 
-from shared.db.models.user import User, UserStatus
+from shared.db.models.user import UserStatus
 from shared.db.models.project import Project, ProjectStatus
 from shared.db.models.battle import Battle, BattleStatus
 

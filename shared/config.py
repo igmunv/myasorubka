@@ -9,8 +9,7 @@ class Settings(BaseSettings):
     manager_bot_token: SecretStr
     channel_bot_token: SecretStr
 
-    superuser_tg_id: int
-    secret_spons_tg_id: int
+    admin_user_tg_id: int
 
     channel_tg_id: int
     service_channel_tg_id: int

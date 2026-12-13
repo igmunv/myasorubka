@@ -5,12 +5,30 @@ from aiogram.filters.callback_data import CallbackData
 from aiogram.utils.keyboard import InlineKeyboardBuilder, InlineKeyboardMarkup, InlineKeyboardButton
 
 
+def get_main_admin_keyboard() -> ReplyKeyboardMarkup:
+    """Возвращает главную админскую клавиатуру"""
+    builder = ReplyKeyboardBuilder()
+    
+    builder.button(text="🛂 Профили")
+    builder.button(text="🛂 Проекты")
+    builder.button(text="📢 Рассылка")
+    builder.button(text="↩️ Отозвать")
+    builder.button(text="📁 Проекты")
+    
+    builder.adjust(2, 2, 1)
+    
+    return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
+
+
 def get_cancel_keyboard() -> ReplyKeyboardMarkup:
+    """Возвращает кнопку отмены"""
     builder = ReplyKeyboardBuilder()
     builder.button(text="❌ Отмена")
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=True)
 
+
 def get_main_keyboard() -> ReplyKeyboardMarkup:
+    """Возвращает главную клавиатуру"""
     builder = ReplyKeyboardBuilder()
     
     builder.button(text="🚀 Отправить проект")
@@ -22,7 +40,186 @@ def get_main_keyboard() -> ReplyKeyboardMarkup:
     
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
 
-# да, ИИ, и что бля? работает же
+
+def get_yes_no_keyboard() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для ответа да или нет"""
+    builder = InlineKeyboardBuilder()
+    
+    # Добавляем кнопки с callback_data для отслеживания нажатий
+    builder.button(text="✅ Да", callback_data="confirm_yes")
+    builder.button(text="❌ Нет", callback_data="confirm_no")
+    
+    # Располагаем их в один ряд (по 2 кнопки в строке)
+    builder.adjust(2)
+    
+    return builder.as_markup()
+
+
+def get_go_keyboard() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для непосредственного перехода к чему-то"""
+    builder = InlineKeyboardBuilder()
+    
+    # Добавляем кнопки с callback_data для отслеживания нажатий
+    builder.button(text="Погнали!", callback_data="go")
+    
+    return builder.as_markup()
+
+
+def get_retry_registration_keyboard() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для повторной попытки регистрации"""
+    builder = InlineKeyboardBuilder()
+    
+    # Добавляем кнопки с callback_data для отслеживания нажатий
+    builder.button(text="🔄 Попробовать еще раз", callback_data="retry_registration")
+    
+    return builder.as_markup()
+
+
+def get_profile_keyboard(is_regstr=True) -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для работы с профилем"""
+    builder = InlineKeyboardBuilder()
+
+    if is_regstr:
+        builder.button(text="✏️ Редактировать", callback_data="profile_edit")
+        builder.button(text="📁 Мои Проекты", callback_data="profile_projects")
+        builder.adjust(2)
+    else:
+        builder.button(text="➕ Регистрация", callback_data="profile_registr")
+    
+    return builder.as_markup()
+
+
+def get_registration_button() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для регистрации"""
+    builder = InlineKeyboardBuilder()
+    builder.button(text="➕ Регистрация", callback_data="profile_registr")
+    return builder.as_markup()
+
+
+async def send_cancel_keyboard(message):
+    """Отправляет клавиатуру отмены"""
+    await message.answer(
+        "В любой момент можно прерваться, нажав:\n<b>«❌ Отмена»</b>",
+        parse_mode="HTML",
+        reply_markup=get_cancel_keyboard()
+    )
+
+
+def get_fix_project_button(project_id: int) -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для исправления проекта"""
+    builder = InlineKeyboardBuilder()
+    builder.button(text="🔄 Исправить", callback_data=f"project_fix:{project_id}")
+    return builder.as_markup()
+
+
+def get_my_projects_button() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для просмотра проектов пользователя"""
+
+    builder = InlineKeyboardBuilder()
+
+    builder.button(text="📁 Мои Проекты", callback_data="profile_projects")
+    
+    return builder.as_markup()
+
+
+def get_edit_profile_keyboard() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для редактирования профиля"""
+    builder = InlineKeyboardBuilder()
+
+    builder.button(text="✏️ Редактировать", callback_data="profile_edit")
+
+    return builder.as_markup()
+
+
+# Класс для пагинации проектов
+
+class ProjectPaginationCallback(CallbackData, prefix="proj_page"):
+    index: int  # Индекс проекта в списке (0, 1, 2...)
+
+
+def get_project_keyboard(current_index: int, total_count: int, project_id: int) -> InlineKeyboardMarkup:
+    """Генерирует сетку клавиатуры для просмотра проектов пользователя"""
+    builder = InlineKeyboardBuilder()
+    
+    # Кнопки навигации (Назад / Вперед) добавляем только если проектов больше одного
+    nav_buttons = []
+    
+    if total_count > 1:
+        # Кнопка "Назад" (если это не первая страница)
+        prev_index = current_index - 1 if current_index > 0 else total_count - 1
+        nav_buttons.append(
+            InlineKeyboardButton(
+                text="◀️ Назад", 
+                callback_data=ProjectPaginationCallback(index=prev_index).pack()
+            )
+        )
+        
+        # Кнопка "Редактировать" (по центру)
+        nav_buttons.append(
+            InlineKeyboardButton(
+                text="✏️ Редактировать", 
+                callback_data=f"project_fix:{project_id}"  
+            )
+        )
+        
+        # Кнопка "Вперед" (если это не последняя страница)
+        next_index = current_index + 1 if current_index < total_count - 1 else 0
+        nav_buttons.append(
+            InlineKeyboardButton(
+                text="Вперед ▶️", 
+                callback_data=ProjectPaginationCallback(index=next_index).pack()
+            )
+        )
+        # Добавляем в ряд
+        builder.row(*nav_buttons)
+    else:
+        # Если проект всего один, показываем только кнопку редактирования
+        builder.button(
+            text="✏️ Редактировать", 
+            callback_data=f"project_fix:{project_id}"
+        )
+        
+    return builder.as_markup()
+
+# Класс для пагинации проектов Зала славы
+
+class HallOfFamePaginationCallback(CallbackData, prefix="hof_page"):
+    index: int  # Индекс проекта в списке (0, 1, 2...)
+
+
+def get_halloffame_keyboard(current_index: int, total_count: int) -> InlineKeyboardMarkup:
+    """Генерирует сетку клавиатуры для просмотра проектов Зала славы"""
+    builder = InlineKeyboardBuilder()
+    
+    # Кнопки навигации (Назад / Вперед) добавляем только если проектов больше одного
+    nav_buttons = []
+    
+    if total_count > 1:
+        # Кнопка "Назад" (если это не первая страница)
+        prev_index = current_index - 1 if current_index > 0 else total_count - 1
+        nav_buttons.append(
+            InlineKeyboardButton(
+                text="◀️ Назад", 
+                callback_data=HallOfFamePaginationCallback(index=prev_index).pack()
+            )
+        )
+        
+        # Кнопка "Вперед" (если это не последняя страница)
+        next_index = current_index + 1 if current_index < total_count - 1 else 0
+        nav_buttons.append(
+            InlineKeyboardButton(
+                text="Вперед ▶️", 
+                callback_data=HallOfFamePaginationCallback(index=next_index).pack()
+            )
+        )
+        # Добавляем в ряд
+        builder.row(*nav_buttons)
+        
+    return builder.as_markup()
+
+
+# Классы для пагинации категорий и подкатегорий
+
 
 class CategoryPagination(CallbackData, prefix="cat_page"):
     page: int
@@ -46,6 +243,7 @@ def get_categories_keyboard(
     ...]
     :param page: текущая страница (начиная с 0)
     :param items_per_page: количество категорий на одной странице
+    :param is_subcat: определяет подкатегория ли это либо категория
     """
     builder = InlineKeyboardBuilder()
 
@@ -133,165 +331,5 @@ def get_categories_keyboard(
         )  # заглушка
 
     builder.row(*nav_buttons)
-
-    return builder.as_markup()
-
-
-def get_yes_no_keyboard() -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    
-    # Добавляем кнопки с callback_data для отслеживания нажатий
-    builder.button(text="✅ Да", callback_data="confirm_yes")
-    builder.button(text="❌ Нет", callback_data="confirm_no")
-    
-    # Располагаем их в один ряд (по 2 кнопки в строке)
-    builder.adjust(2)
-    
-    return builder.as_markup()
-
-
-def get_go_keyboard() -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    
-    # Добавляем кнопки с callback_data для отслеживания нажатий
-    builder.button(text="Погнали!", callback_data="go")
-    
-    return builder.as_markup()
-
-def get_retry_registration_keyboard() -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    
-    # Добавляем кнопки с callback_data для отслеживания нажатий
-    builder.button(text="🔄 Попробовать еще раз", callback_data="retry_registration")
-    
-    return builder.as_markup()
-
-def get_profile_keyboard(is_regstr=True) -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-
-    if is_regstr:
-        builder.button(text="✏️ Редактировать", callback_data="profile_edit")
-        builder.button(text="📁 Мои Проекты", callback_data="profile_projects")
-        builder.adjust(2)
-    else:
-        builder.button(text="➕ Регистрация", callback_data="profile_registr")
-    
-    return builder.as_markup()
-
-def get_registration_button() -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.button(text="➕ Регистрация", callback_data="profile_registr")
-    return builder.as_markup()
-
-
-async def send_cancel_keyboard(message):
-    await message.answer(
-        "В любой момент можно прерваться, нажав:\n<b>«❌ Отмена»</b>",
-        parse_mode="HTML",
-        reply_markup=get_cancel_keyboard()
-    )
-
-def get_fix_project_button(project_id: int) -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.button(text="🔄 Исправить", callback_data=f"project_fix:{project_id}")
-    return builder.as_markup()
-
-
-def get_my_projects_button() -> InlineKeyboardMarkup:
-
-    builder = InlineKeyboardBuilder()
-
-    builder.button(text="📁 Мои Проекты", callback_data="profile_projects")
-    
-    return builder.as_markup()
-
-
-class ProjectPaginationCallback(CallbackData, prefix="proj_page"):
-    index: int  # Индекс проекта в списке (0, 1, 2...)
-
-
-def get_project_keyboard(current_index: int, total_count: int, project_id: int) -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    
-    # Кнопки навигации (Назад / Вперед) добавляем только если проектов больше одного
-    nav_buttons = []
-    
-    if total_count > 1:
-        # Кнопка "Назад" (если это не первая страница)
-        prev_index = current_index - 1 if current_index > 0 else total_count - 1
-        nav_buttons.append(
-            InlineKeyboardButton(
-                text="◀️ Назад", 
-                callback_data=ProjectPaginationCallback(index=prev_index).pack()
-            )
-        )
-        
-        # Кнопка "Редактировать" (по центру)
-        nav_buttons.append(
-            InlineKeyboardButton(
-                text="✏️ Редактировать", 
-                callback_data=f"project_fix:{project_id}"  
-            )
-        )
-        
-        # Кнопка "Вперед" (если это не последняя страница)
-        next_index = current_index + 1 if current_index < total_count - 1 else 0
-        nav_buttons.append(
-            InlineKeyboardButton(
-                text="Вперед ▶️", 
-                callback_data=ProjectPaginationCallback(index=next_index).pack()
-            )
-        )
-        # Добавляем в ряд
-        builder.row(*nav_buttons)
-    else:
-        # Если проект всего один, показываем только кнопку редактирования
-        builder.button(
-            text="✏️ Редактировать", 
-            callback_data=f"project_fix:{project_id}"
-        )
-        
-    return builder.as_markup()
-
-
-
-class HallOfFamePaginationCallback(CallbackData, prefix="hof_page"):
-    index: int  # Индекс проекта в списке (0, 1, 2...)
-
-
-def get_halloffame_keyboard(current_index: int, total_count: int) -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    
-    # Кнопки навигации (Назад / Вперед) добавляем только если проектов больше одного
-    nav_buttons = []
-    
-    if total_count > 1:
-        # Кнопка "Назад" (если это не первая страница)
-        prev_index = current_index - 1 if current_index > 0 else total_count - 1
-        nav_buttons.append(
-            InlineKeyboardButton(
-                text="◀️ Назад", 
-                callback_data=HallOfFamePaginationCallback(index=prev_index).pack()
-            )
-        )
-        
-        # Кнопка "Вперед" (если это не последняя страница)
-        next_index = current_index + 1 if current_index < total_count - 1 else 0
-        nav_buttons.append(
-            InlineKeyboardButton(
-                text="Вперед ▶️", 
-                callback_data=HallOfFamePaginationCallback(index=next_index).pack()
-            )
-        )
-        # Добавляем в ряд
-        builder.row(*nav_buttons)
-        
-    return builder.as_markup()
-
-
-def get_edit_profile_keyboard() -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-
-    builder.button(text="✏️ Редактировать", callback_data="profile_edit")
 
     return builder.as_markup()

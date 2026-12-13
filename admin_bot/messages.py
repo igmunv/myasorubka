@@ -1,16 +1,6 @@
-import asyncio
-import json
-
-import redis.asyncio as aioredis
-
 from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 import html
-
-from shared.config import config
-
-from shared.db.models.project import Project
-from shared.db.models.user import User
 
 
 async def send_user_reg_approval_form(bot: Bot, chat_id: int, user_id: int, 

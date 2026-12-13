@@ -18,7 +18,7 @@ from shared.services.tasks import start_background_task
 
 from aiogram.filters import Filter
 
-from keyboards import get_cancel_keyboard, get_yes_no_keyboard, get_main_admin_keyboard
+from shared.keyboards import get_cancel_keyboard, get_yes_no_keyboard, get_main_admin_keyboard
 
 import html
 
@@ -26,7 +26,7 @@ import html
 broadcast_router = Router()
 
 
-ALLOWED_USER_IDS = [config.superuser_tg_id]
+ALLOWED_USER_IDS = [config.admin_user_tg_id]
 
 
 class IsAllowedUser(Filter):

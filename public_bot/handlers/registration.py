@@ -1,7 +1,7 @@
 from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
-from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from aiogram.types import Message
 from aiogram.filters import StateFilter
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +14,7 @@ from shared.db.models.user import User, UserStatus
 
 import redis.asyncio as aioredis
 
-from keyboards import get_main_keyboard, send_cancel_keyboard, get_go_keyboard, get_yes_no_keyboard, get_edit_profile_keyboard
+from shared.keyboards import get_main_keyboard, send_cancel_keyboard, get_go_keyboard, get_yes_no_keyboard, get_edit_profile_keyboard
 
 from shared.config import config
 

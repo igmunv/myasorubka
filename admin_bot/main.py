@@ -8,7 +8,6 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from handlers.broadcast import broadcast_router
 from handlers.moderation import moderation_router
 from handlers.getters import getters_router
-from handlers.sponsr import sponsr_router
 from handlers.general import general_router
 
 from middlewares.db import DBSessionMiddleware
@@ -36,7 +35,6 @@ async def main():
 
     dp.include_router(moderation_router)
     dp.include_router(getters_router)
-    dp.include_router(sponsr_router)
     dp.include_router(general_router)
     dp.include_router(broadcast_router)
 

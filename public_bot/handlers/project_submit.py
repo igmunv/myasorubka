@@ -19,14 +19,16 @@ from shared.config import config
 
 import json
 
-from keyboards import CategoryPagination, SubCategoryPagination, CategorySelect, SubCategorySelect
-from keyboards import get_cancel_keyboard, get_categories_keyboard, get_yes_no_keyboard, get_main_keyboard, get_go_keyboard, get_registration_button, get_my_projects_button
+from shared.keyboards import CategoryPagination, SubCategoryPagination, CategorySelect, SubCategorySelect
+from shared.keyboards import get_cancel_keyboard, get_categories_keyboard, get_yes_no_keyboard, get_main_keyboard, get_go_keyboard, get_registration_button, get_my_projects_button
 
 from valids import normalize_text, validate_text, normalize_url, validate_project_url
+
 
 project_submit_router = Router()
 
 redis_client = aioredis.from_url(f"redis://default:{config.redis_password.get_secret_value()}@redis:6379/0")
+
 
 MAX_PROJ_NAME_SIZE = 20
 MIN_PROJ_NAME_SIZE = 3

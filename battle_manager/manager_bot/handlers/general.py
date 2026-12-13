@@ -15,7 +15,7 @@ import battle
 
 general_router = Router()
 
-ADMIN_ID = config.superuser_tg_id
+ADMIN_ID = config.admin_user_tg_id
 
 class IsAllowedUser(Filter):
     async def __call__(self, message: Message) -> bool:

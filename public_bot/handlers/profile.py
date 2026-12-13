@@ -1,16 +1,15 @@
 from aiogram import Router, F, types
 from aiogram.types import Message
-from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from aiogram.types import Message
 from aiogram.filters import StateFilter
 
 from states import RegistrationState
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from keyboards import send_cancel_keyboard, get_project_keyboard, get_profile_keyboard, get_go_keyboard, get_registration_button, get_retry_registration_keyboard
-from keyboards import ProjectPaginationCallback
+from shared.keyboards import send_cancel_keyboard, get_project_keyboard, get_profile_keyboard, get_go_keyboard, get_registration_button, get_retry_registration_keyboard
+from shared.keyboards import ProjectPaginationCallback
 
 from shared.db.models.user import User, UserStatus
 from shared.db.models.project import ProjectStatus, Project, Category, SubCategory
@@ -18,6 +17,7 @@ from shared.db.models.moderation import RegistrationModeration, ProjectsModerati
 from shared.db.requests.project import get_user_projects
 
 import html
+
 
 profile_router = Router()
 

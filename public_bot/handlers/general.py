@@ -2,13 +2,13 @@ from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from aiogram.types import Message
 from aiogram.filters import StateFilter
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from keyboards import get_cancel_keyboard, get_main_keyboard, get_halloffame_keyboard
-from keyboards import HallOfFamePaginationCallback
+from shared.keyboards import get_main_keyboard, get_halloffame_keyboard
+from shared.keyboards import HallOfFamePaginationCallback
 
 from shared.db.models.user import User, UserStatus
 from shared.db.models.battle import BattleWinner
@@ -17,7 +17,9 @@ from shared.db.requests.battle import get_battle_winners
 
 import html
 
+
 general_router = Router()
+
 
 @general_router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext, db_session: AsyncSession, user: User):

@@ -1,17 +1,12 @@
 from aiogram import Router, F
 from aiogram.types import Message
-from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
-from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup, ReplyKeyboardRemove, CallbackQuery
-
-from typing import Callable, Dict, Any, Awaitable
+from aiogram.types import Message, CallbackQuery
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
-import asyncio
 import redis.asyncio as aioredis
-import json, html
+import json
 
 from states import RegRejectedState, ProjSubmitRejectState
 
@@ -22,14 +17,13 @@ from shared.db.models.user import User, UserStatus
 
 from shared.db.requests.moderation import create_reg_moderation_record, create_proj_moderation_record
 
-from keyboards import get_main_sponsr_keyboard
-
 from aiogram.filters import Filter
+
 
 moderation_router = Router()
 
 
-ALLOWED_USER_IDS = [config.superuser_tg_id]
+ALLOWED_USER_IDS = [config.admin_user_tg_id]
 
 redis_client = aioredis.from_url(f"redis://default:{config.redis_password.get_secret_value()}@redis:6379/0")
 
@@ -38,7 +32,9 @@ class IsAllowedUser(Filter):
     async def __call__(self, message: Message) -> bool:
         return message.from_user.id in ALLOWED_USER_IDS
 
+
 moderation_router.message.filter(IsAllowedUser())
+
 
 @moderation_router.callback_query(F.data.startswith("mod_registration_"))
 async def process_reg_moderation_callback(callback: CallbackQuery, state: FSMContext, db_session: AsyncSession):
