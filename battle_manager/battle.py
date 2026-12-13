@@ -232,13 +232,17 @@ async def finish(db_session: AsyncSession, battle_id: int = None) -> dict:
 
     results.sort(key=lambda item: item[1], reverse=True)
 
-    #
-    #
-    # проверять ничью!!!
-    #
-    #
+    if not results:
+        logger.info("no poll results")
+        await channel_bot.session.close()
+        return
 
     winner_project, winner_votes = results[0]
+
+    # проверяем ничью
+    # Все участники, набравшие максимум голосов (при длине > 1 это и есть ничья)
+    top_results = [item for item in results if item[1] == winner_votes]
+    is_tie = len(top_results) > 1
 
     await channel_bot.delete_message(
         chat_id=config.service_channel_tg_id,
@@ -254,35 +258,55 @@ async def finish(db_session: AsyncSession, battle_id: int = None) -> dict:
     # меняет статус батла на финиш
     latest_battle.status = BattleStatus.FINISHED
 
-    # записывает победителя в Battle Winners
-    await add_battle_winner(db_session, latest_battle.id, winner_project.id)
+    tied_projects = []
+
+    if is_tie:
+        # ничья
+        tied_projects = [proj for proj, _ in top_results]
+        logger.info("tie for first place between %s with %d votes", tied_projects, winner_votes)
+    else:
+        # записывает победителя в Battle Winners
+        await add_battle_winner(db_session, latest_battle.id, winner_project.id)
 
     await db_session.commit()
 
-    return {"battle": latest_battle, "winner": winner_project, "other": [proj for proj in projects if proj != winner_project]}
+    return {
+            "battle": latest_battle, 
+            "winner": winner_project, 
+            "other": [proj for proj in projects if proj != winner_project], 
+            "is_tie": is_tie, 
+            "tied_projects": tied_projects
+            }
 
 
-async def build_result_post_text(battle: Battle, project: Project, parse_html=True) -> str:
+async def build_result_post_text(battle: Battle, project: Project, is_tie: bool, parse_html=True) -> str:
 
-    header = f"<b>🏆 Победитель МЯСОРУБКИ #{battle.number}</b>\n\n"
+    if is_tie:
 
-    project_info = f'<b><a href="{html.escape(project.link, quote=True)}">{html.escape(project.name)}</a></b> — {html.escape(project.subtitle)}\n\n'
+        header = f"🥊 <b>Батл #{battle.number} завершён — ничья!</b>"
+        return header
 
-    author_info = (
-        "ℹ️ <i>Информация об авторе недоступна, "
-        "поскольку его профиль не прошёл модерацию.</i>\n\n"
-    )
-    
-    if project.user.status == UserStatus.READY:
+    else:
+
+        header = f"<b>🏆 Победитель МЯСОРУБКИ #{battle.number}</b>\n\n"
+
+        project_info = f'<b><a href="{html.escape(project.link, quote=True)}">{html.escape(project.name)}</a></b> — {html.escape(project.subtitle)}\n\n'
+
         author_info = (
-            f"<b>🥇 Автор:</b> {html.escape(project.user.name)}\n"
-            f"<b>💬 О себе:</b> {html.escape(project.user.about)}\n"
-            f'<b><a href="{html.escape(project.user.portfolio, quote=True)}">🔗 Найти меня можно здесь</a></b>\n\n'
+            "ℹ️ <i>Информация об авторе недоступна, "
+            "поскольку его профиль не прошёл модерацию.</i>\n\n"
         )
+        
+        if project.user.status == UserStatus.READY:
+            author_info = (
+                f"<b>🥇 Автор:</b> {html.escape(project.user.name)}\n"
+                f"<b>💬 О себе:</b> {html.escape(project.user.about)}\n"
+                f'<b><a href="{html.escape(project.user.portfolio, quote=True)}">🔗 Найти меня можно здесь</a></b>\n\n'
+            )
 
-    footer = f'<b>Давайте поддержим автора и его проект! ⭐️</b>\n\n<b>🏛 Проект попадает в <a href="https://t.me/submeat_bot">Зал славы</a></b>'
+        footer = f'<b>Давайте поддержим автора и его проект! ⭐️</b>\n\n<b>🏛 Проект попадает в <a href="https://t.me/submeat_bot">Зал славы</a></b>'
 
-    return header + project_info + author_info + footer
+        return header + project_info + author_info + footer
 
 
 async def public_result(db_session):
@@ -297,30 +321,46 @@ async def public_result(db_session):
     battle: Battle = battle_result['battle']
     winner: Project = battle_result['winner']
     other: list[Project] = battle_result['other']
+    is_tie: bool = battle_result['is_tie']
+    tied_projects: list[Project] = battle_result['tied_projects']
 
     channel_bot = create_bot(config.channel_bot_token.get_secret_value())
     public_bot = create_bot(config.public_bot_token.get_secret_value())
 
     # публикует результат
-    result_text = await build_result_post_text(battle, winner)
+    result_text = await build_result_post_text(battle, winner, is_tie)
     await channel_bot.send_message(config.channel_tg_id, result_text, link_preview_options=LinkPreviewOptions(is_disabled=True))
 
-    # поздравляет победителя в ЛС
-    try:
-        await public_bot.send_message(winner.user_id, "🏆 <b>Поздравляем с победой в Мясорубке!</b>\n\nТвой проект занял первое место в батле! 🔥")
-    except TelegramForbiddenError:
-        pass
+    if not is_tie:
 
-    # остальным говорит не отчаиваться и ебашить дальше
-    await run_broadcast(None, 
-                        [proj.user_id for proj in other],
-                        "🥊 <b>Батл завершён!</b>\n\n"
-                        "На этот раз твой проект не занял первое место, "
-                        "но это не повод останавливаться!\n\n"
-                        "Спасибо, что принял участие в Мясорубке и представил свой проект нашей аудитории. ❤️\n\n"
-                        "🚀 Продолжай развивать проект, рассказывай о нём и следи за новыми возможностями продвижения.\n\n"
-                        "Впереди ещё много батлов. Возможно, в следующий раз победа будет за тобой! 🥩", 
-                        public_bot)
+        # поздравляет победителя в ЛС
+        try:
+            await public_bot.send_message(winner.user_id, "🏆 <b>Поздравляем с победой в Мясорубке!</b>\n\nТвой проект занял первое место в батле! 🔥")
+        except TelegramForbiddenError:
+            pass
+
+        # остальным говорит не отчаиваться и ебашить дальше
+        await run_broadcast(None, 
+                            [proj.user_id for proj in other],
+                            "🥊 <b>Батл завершён!</b>\n\n"
+                            "На этот раз твой проект не занял первое место, "
+                            "но это не повод останавливаться!\n\n"
+                            "Спасибо, что принял участие в Мясорубке и представил свой проект нашей аудитории. ❤️\n\n"
+                            "🚀 Продолжай развивать проект, рассказывай о нём и следи за новыми возможностями продвижения.\n\n"
+                            "Впереди ещё много батлов. Возможно, в следующий раз победа будет за тобой! 🥩", 
+                            public_bot)
+
+    else:
+        all_projects = other + [winner]
+        await run_broadcast(None, 
+                            [proj.user_id for proj in all_projects],
+                            "🤝 <b>Батл завершён — ничья!</b>\n\n"
+                            "Проекты набрали одинаковое количество голосов — "
+                            "поэтому в этом раунде я не выбрал победителя.\n\n"
+                            "Спасибо, что принял участие в Мясорубке и представил свой проект нашей аудитории. ❤️\n\n"
+                            "🚀 Можешь смело закинуть проект в бота ещё раз — он снова встанет в очередь "
+                            "и однажды попадёт в новый батл, где у тебя будет шанс забрать чистую победу! 🥩",
+                            public_bot)
 
     await channel_bot.session.close()
     await public_bot.session.close()
