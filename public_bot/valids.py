@@ -6,7 +6,7 @@ import emoji
 INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200d\ufeff\u2800]")
 HORIZONTAL_SPACE_RE = re.compile(r"[^\S\n\r]+")
 HAS_ALNUM_RE = re.compile(r"[a-zA-Zа-яА-ЯёЁ0-9]")
-FORBIDDEN_CHARS_RE = re.compile(r'[^a-zA-Zа-яА-ЯёЁ0-9 \-\(\)!?;"\'«»,./]')
+FORBIDDEN_CHARS_RE = re.compile(r'[^a-zA-Zа-яА-ЯёЁ0-9 \-\(\)!?;"\'«»,./—]')
 LINK_OR_MENTION_RE = re.compile(
     r"(https?://\S+|www\.\S+|t\.me/\S+|@[a-zA-Z0-9_]{3,})",
     re.IGNORECASE,
