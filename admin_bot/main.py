@@ -13,6 +13,8 @@ from handlers.general import general_router
 from middlewares.db import DBSessionMiddleware
 
 from shared.config import config
+from shared.utils.bot import create_bot
+from shared.utils.redis import get_redis_url
 
 from background import start_moderation_worker
 
@@ -21,14 +23,12 @@ async def main():
     logging.basicConfig(level=logging.INFO)
     
     storage = RedisStorage.from_url(
-        f"redis://default:{config.redis_password.get_secret_value()}@redis:6379/0",
+        get_redis_url(),
         key_builder=DefaultKeyBuilder(with_bot_id=True)
     )
 
-    proxy_url = config.proxy_url.get_secret_value() if config.proxy_url else None
-    
-    session = AiohttpSession(proxy=proxy_url) if proxy_url else None
-    bot = Bot(token=config.admin_bot_token.get_secret_value(), session=session)
+    bot = create_bot(config.admin_bot_token, proxy_url=config.proxy_url)
+
     dp = Dispatcher(storage=storage)
 
     dp.update.middleware(DBSessionMiddleware())

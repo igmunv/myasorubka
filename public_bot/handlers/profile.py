@@ -2,7 +2,7 @@ from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
-from aiogram.filters import StateFilter
+from aiogram.filters import StateFilter, Filter
 
 from states import RegistrationState
 
@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shared.keyboards import send_cancel_keyboard, get_project_keyboard, get_profile_keyboard, get_go_keyboard, get_registration_button, get_retry_registration_keyboard
 from shared.keyboards import ProjectPaginationCallback
 
-from shared.db.models.user import User, UserStatus
+from shared.db.models.user import User, UserStatus, UserRole
 from shared.db.models.project import ProjectStatus, Project, Category, SubCategory
 from shared.db.models.moderation import RegistrationModeration, ProjectsModeration
 from shared.db.requests.project import get_user_projects
@@ -20,6 +20,14 @@ import html
 
 
 profile_router = Router()
+
+
+class IsAllowedUser(Filter):
+    async def __call__(self, message: Message, user: User) -> bool:
+        return user.role != UserRole.NEW
+
+
+profile_router.message.filter(IsAllowedUser())
 
 
 @profile_router.message(StateFilter(None), F.text == "👤 Профиль")

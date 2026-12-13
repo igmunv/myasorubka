@@ -2,17 +2,15 @@ import asyncio
 import json
 import html
 
-import redis.asyncio as aioredis
-
 from aiogram import Bot
 
 from shared.keyboards import get_retry_registration_keyboard, get_fix_project_button, get_my_projects_button
-from shared.config import config
+from shared.utils.redis import get_redis_client
 
 
 async def start_notification_worker(bot: Bot):
     
-    redis_client = aioredis.from_url(f"redis://default:{config.redis_password.get_secret_value()}@redis:6379/0")
+    redis_client = get_redis_client()
 
     while True:
         try:

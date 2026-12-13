@@ -3,14 +3,14 @@ from aiogram.types import Message
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
-from aiogram.filters import StateFilter
+from aiogram.filters import StateFilter, Filter
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shared.keyboards import get_main_keyboard, get_halloffame_keyboard
+from shared.keyboards import get_main_keyboard_by_user_role, get_halloffame_keyboard, get_catalog_keyboard
 from shared.keyboards import HallOfFamePaginationCallback
 
-from shared.db.models.user import User, UserStatus
+from shared.db.models.user import User, UserStatus, UserRole
 from shared.db.models.battle import BattleWinner
 
 from shared.db.requests.battle import get_battle_winners
@@ -21,16 +21,38 @@ import html
 general_router = Router()
 
 
+class IsAllowedUser(Filter):
+    async def __call__(self, message: Message, user: User) -> bool:
+        return user.role != UserRole.NEW
+
+
+general_router.message.filter(IsAllowedUser())
+
+
 @general_router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext, db_session: AsyncSession, user: User):
 
     await state.clear()
         
     if user.status == UserStatus.NEW:
-        await message.answer(f"С возвращением!", reply_markup=get_main_keyboard())
+        await message.answer(f"С возвращением!", reply_markup=get_main_keyboard_by_user_role())
 
     else:
-        await message.answer(f"С возвращением, {user.name}!", reply_markup=get_main_keyboard())
+        await message.answer(f"С возвращением, {user.name}!", reply_markup=get_main_keyboard_by_user_role())
+
+
+@general_router.message(StateFilter(None), F.text == "🗂️ Каталог")
+async def cmd_catalog(message: Message, state: FSMContext, db_session: AsyncSession):
+
+    await message.answer(
+        text="🗂️ <b>Каталог Мясорубки</b>\n\n"
+            "Здесь собраны полезные ресурсы для разработчиков и пользователей:\n"
+            "• <b>Зал славы</b> — проекты-победители прошлых батлов.\n"
+            "• <b>Проекты</b> — полный список проектов, которые когда-либо кидали в Мясорубку.\n"
+            "• <b>Чаты</b> — сообщества для продвижения проектов и нетворкинга.",
+        reply_markup=get_catalog_keyboard(),
+        disable_web_page_preview=True
+    )
 
 
 @general_router.message(StateFilter(None), F.text == "🏆 Зал славы")

@@ -3,6 +3,18 @@ from aiogram.types import ReplyKeyboardMarkup
 import math
 from aiogram.filters.callback_data import CallbackData
 from aiogram.utils.keyboard import InlineKeyboardBuilder, InlineKeyboardMarkup, InlineKeyboardButton
+from shared.db.models.user import User, UserRole
+
+def get_select_role_keyboard() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для выбора роли"""
+    builder = InlineKeyboardBuilder()
+        
+    builder.button(text="🔍 Пользователь", callback_data="role:user")
+    builder.button(text="🛠 Разработчик", callback_data="role:developer")
+    
+    builder.adjust(2)
+    
+    return builder.as_markup()
 
 
 def get_main_admin_keyboard() -> ReplyKeyboardMarkup:
@@ -12,10 +24,9 @@ def get_main_admin_keyboard() -> ReplyKeyboardMarkup:
     builder.button(text="🛂 Профили")
     builder.button(text="🛂 Проекты")
     builder.button(text="📢 Рассылка")
-    builder.button(text="↩️ Отозвать")
-    builder.button(text="📁 Проекты")
+    # builder.button(text="↩️ Отозвать") # не реализовано
     
-    builder.adjust(2, 2, 1)
+    builder.adjust(2, 2)
     
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
 
@@ -27,18 +38,44 @@ def get_cancel_keyboard() -> ReplyKeyboardMarkup:
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=True)
 
 
-def get_main_keyboard() -> ReplyKeyboardMarkup:
-    """Возвращает главную клавиатуру"""
+def get_main_developer_keyboard() -> ReplyKeyboardMarkup:
+    """Возвращает главную клавиатуру для разработчика"""
     builder = ReplyKeyboardBuilder()
     
     builder.button(text="🚀 Отправить проект")
-    
-    builder.button(text="🏆 Зал славы")
+
+    builder.button(text="🗂️ Каталог")
     builder.button(text="👤 Профиль")
     
     builder.adjust(1, 2)
     
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
+
+
+def get_main_user_keyboard() -> ReplyKeyboardMarkup:
+    """Возвращает главную клавиатуру для пользователя"""
+    builder = ReplyKeyboardBuilder()
+
+    builder.button(text="🗂️ Каталог")
+    builder.button(text="⚙️ Настройки")
+    
+    builder.adjust(2)
+    
+    return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
+
+
+def get_catalog_keyboard() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру каталога"""
+    builder = InlineKeyboardBuilder()
+        
+    builder.button(text="🏆 Зал славы", callback_data="catalog:hall_of_fame")
+    builder.button(text="📦 Проекты", callback_data="catalog:projects")
+    builder.button(text="💬 Чаты", callback_data="catalog:chats")
+    
+    # Располагаем их в один ряд (по 2 кнопки в строке)
+    builder.adjust(1,1,1)
+    
+    return builder.as_markup()
 
 
 def get_yes_no_keyboard() -> InlineKeyboardMarkup:
@@ -333,3 +370,8 @@ def get_categories_keyboard(
     builder.row(*nav_buttons)
 
     return builder.as_markup()
+
+
+def get_main_keyboard_by_user_role(user: User) -> ReplyKeyboardMarkup | None:
+    """Возвращает главную клавиатуру пользователю в зависимости от его роли"""
+    return get_main_user_keyboard() if user.role == UserRole.USER else get_main_developer_keyboard() if user.role == UserRole.DEVELOPER else None

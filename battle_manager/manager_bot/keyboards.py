@@ -7,7 +7,7 @@ def get_cancel_keyboard() -> ReplyKeyboardMarkup:
     builder.button(text="❌ Отмена")
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=True)
 
-def get_main_keyboard() -> ReplyKeyboardMarkup:
+def get_main_keyboard_by_user_role() -> ReplyKeyboardMarkup:
     builder = ReplyKeyboardBuilder()
     
     builder.button(text="Новый Батл")

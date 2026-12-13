@@ -20,8 +20,12 @@ class Settings(BaseSettings):
     postgres_port: int
     postgres_db: SecretStr
 
+    redis_user: SecretStr
     redis_password: SecretStr
-
+    redis_host: SecretStr
+    redis_port: SecretStr
+    redis_db: SecretStr
+    
     proxy_url: Optional[SecretStr] = None
 
     model_config = SettingsConfigDict(

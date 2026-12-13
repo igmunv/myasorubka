@@ -1,7 +1,7 @@
 import asyncio
 import json
 
-import redis.asyncio as aioredis
+from shared.utils.redis import get_redis_client
 
 from aiogram import Bot
 
@@ -11,7 +11,7 @@ from messages import send_user_reg_approval_form, send_project_approval_form
 
 
 async def start_moderation_worker(bot: Bot):
-    redis_client = aioredis.from_url(f"redis://default:{config.redis_password.get_secret_value()}@redis:6379/0")
+    redis_client = get_redis_client()
     ADMIN_CHAT_ID = config.admin_user_tg_id
     
     print("🟢 Воркер модерации второго бота запущен...")

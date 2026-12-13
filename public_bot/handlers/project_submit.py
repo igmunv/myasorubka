@@ -2,32 +2,39 @@ from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
-from aiogram.filters import StateFilter
+from aiogram.filters import StateFilter, Filter
 import html
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from states import ProjectSubmitState
 
-from shared.db.models.user import User, Project, UserStatus
+from shared.db.models.user import User, Project, UserStatus, UserRole
 from shared.db.models.project import Category, SubCategory, ProjectStatus
 from shared.db.requests.project import get_all_categories, get_subcategories_by_category, get_user_projects_count
 
-import redis.asyncio as aioredis
-
-from shared.config import config
+from shared.utils.redis import get_redis_client
 
 import json
 
 from shared.keyboards import CategoryPagination, SubCategoryPagination, CategorySelect, SubCategorySelect
-from shared.keyboards import get_cancel_keyboard, get_categories_keyboard, get_yes_no_keyboard, get_main_keyboard, get_go_keyboard, get_registration_button, get_my_projects_button
+from shared.keyboards import get_cancel_keyboard, get_categories_keyboard, get_yes_no_keyboard, get_main_keyboard_by_user_role, get_go_keyboard, get_registration_button, get_my_projects_button
 
 from valids import normalize_text, validate_text, normalize_url, validate_project_url
 
 
 project_submit_router = Router()
 
-redis_client = aioredis.from_url(f"redis://default:{config.redis_password.get_secret_value()}@redis:6379/0")
+
+class IsAllowedUser(Filter):
+    async def __call__(self, message: Message, user: User) -> bool:
+        return user.role != UserRole.NEW
+
+
+project_submit_router.message.filter(IsAllowedUser())
+
+
+redis_client = get_redis_client()
 
 
 MAX_PROJ_NAME_SIZE = 20
@@ -57,14 +64,14 @@ async def cmd_cancel(message: Message, state: FSMContext):
             "🙅‍♂️ <b>Отправка проекта отменена</b>\n\n"
             "Ты можешь вернуться к отправке проекта в любое время.",
             parse_mode="HTML",
-            reply_markup=get_main_keyboard()
+            reply_markup=get_main_keyboard_by_user_role()
         )
     elif submit_type == "fix":
         await message.answer(
             "🙅‍♂️ <b>Редактирование проекта отменено</b>\n\n"
             "Твой проект остался без изменений. Все прежние данные остались без изменений.",
             parse_mode="HTML",
-            reply_markup=get_main_keyboard()
+            reply_markup=get_main_keyboard_by_user_role()
         )
         
 
@@ -229,7 +236,7 @@ async def process_no_category(callback: types.CallbackQuery, state: FSMContext):
         "Напиши @igmunv и предложи категорию для своего проекта. "
         "Мы рассмотрим возможность её добавления.",
         parse_mode="HTML",
-        reply_markup=get_main_keyboard()
+        reply_markup=get_main_keyboard_by_user_role()
     )
     await callback.answer()
 
@@ -523,7 +530,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
 
         if not project or project.user_id != callback.from_user.id:
             await state.clear()
-            await callback.message.answer("⚠️ Ошибка", reply_markup=get_main_keyboard())
+            await callback.message.answer("⚠️ Ошибка", reply_markup=get_main_keyboard_by_user_role())
             return
         
         project.name = name
@@ -559,7 +566,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
         project_id = project.id
 
     else:
-        await callback.message.answer("⚠️ Ошибка сценария", reply_markup=get_main_keyboard())
+        await callback.message.answer("⚠️ Ошибка сценария", reply_markup=get_main_keyboard_by_user_role())
         await state.clear()
         await callback.answer()
         return
@@ -591,7 +598,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
         "📩 О результате проверки я сообщу.\n\n"
         "🥊 И помни: ты можешь участвовать снова и снова!",
         parse_mode="HTML",
-        reply_markup=get_main_keyboard()
+        reply_markup=get_main_keyboard_by_user_role()
     )
 
     await callback.answer()
@@ -675,7 +682,7 @@ async def process_project_fix(callback: types.CallbackQuery, state: FSMContext, 
             "⚠️ <b>Не удалось открыть редактирование проекта.</b>\n\n"
             "Попробуй вернуться в «Мои проекты» и выбрать его ещё раз.",
             parse_mode="HTML",
-            reply_markup=get_main_keyboard()
+            reply_markup=get_main_keyboard_by_user_role()
         )
 
     await callback.answer()

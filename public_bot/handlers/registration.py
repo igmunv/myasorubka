@@ -2,7 +2,7 @@ from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
-from aiogram.filters import StateFilter
+from aiogram.filters import StateFilter, Filter
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,20 +10,26 @@ import json, html
 
 from states import RegistrationState
 
-from shared.db.models.user import User, UserStatus
+from shared.db.models.user import User, UserStatus, UserRole
+from shared.utils.redis import get_redis_client
 
-import redis.asyncio as aioredis
-
-from shared.keyboards import get_main_keyboard, send_cancel_keyboard, get_go_keyboard, get_yes_no_keyboard, get_edit_profile_keyboard
-
-from shared.config import config
+from shared.keyboards import get_main_keyboard_by_user_role, send_cancel_keyboard, get_go_keyboard, get_yes_no_keyboard, get_edit_profile_keyboard
 
 from valids import normalize_text, validate_text, validate_project_url, normalize_portfolio_url
 
 
 registration_router = Router()
 
-redis_client = aioredis.from_url(f"redis://default:{config.redis_password.get_secret_value()}@redis:6379/0")
+
+class IsAllowedUser(Filter):
+    async def __call__(self, message: Message, user: User) -> bool:
+        return user.role != UserRole.NEW
+
+
+registration_router.message.filter(IsAllowedUser())
+
+
+redis_client = get_redis_client()
 
 
 MAX_NAME_SIZE = 32
@@ -47,7 +53,7 @@ async def cmd_cancel(message: Message, state: FSMContext):
             "🙅‍♂️ <b>Редактирование профиля отменено</b>\n\n"
             "Все изменения отменены. Твой прежний профиль остался без изменений.",
             parse_mode="HTML",
-            reply_markup=get_main_keyboard()
+            reply_markup=get_main_keyboard_by_user_role()
         )
 
     else:
@@ -57,7 +63,7 @@ async def cmd_cancel(message: Message, state: FSMContext):
             "Твой профиль не отправлен на модерацию. "
             "Когда будешь готов, сможешь начать регистрацию заново.",
             parse_mode="HTML",
-            reply_markup=get_main_keyboard()
+            reply_markup=get_main_keyboard_by_user_role()
         )
 
 
@@ -344,5 +350,5 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
         "на Мясорубку!\n\n"
         "📩 О результате проверки я сообщу.",
         parse_mode="HTML",
-        reply_markup=get_main_keyboard()
+        reply_markup=get_main_keyboard_by_user_role()
     )

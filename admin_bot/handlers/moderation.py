@@ -5,12 +5,12 @@ from aiogram.types import Message, CallbackQuery
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-import redis.asyncio as aioredis
 import json
 
 from states import RegRejectedState, ProjSubmitRejectState
 
 from shared.config import config
+from shared.utils.redis import get_redis_client
 
 from shared.db.models.project import Project, ProjectStatus
 from shared.db.models.user import User, UserStatus
@@ -25,7 +25,7 @@ moderation_router = Router()
 
 ALLOWED_USER_IDS = [config.admin_user_tg_id]
 
-redis_client = aioredis.from_url(f"redis://default:{config.redis_password.get_secret_value()}@redis:6379/0")
+redis_client = get_redis_client()
 
 
 class IsAllowedUser(Filter):

@@ -5,7 +5,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from aiogram.filters import Filter
 
-from manager_bot.keyboards import get_main_keyboard
+from manager_bot.keyboards import get_main_keyboard_by_user_role
 
 from shared.config import config
 
@@ -29,7 +29,7 @@ async def cmd_start(message: Message, state: FSMContext):
 
     await state.clear()
             
-    await message.answer(f"С возвращением!", reply_markup=get_main_keyboard())
+    await message.answer(f"С возвращением!", reply_markup=get_main_keyboard_by_user_role())
 
 
 @general_router.message(F.text == "Новый Батл")

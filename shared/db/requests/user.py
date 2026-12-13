@@ -4,7 +4,7 @@ from sqlalchemy import desc, func, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload, joinedload
 
-from shared.db.models.user import User, UserStatus
+from shared.db.models.user import User, UserStatus, UserRole
 
 
 async def get_next_waiting_user(session: AsyncSession) -> Optional[User]:
@@ -21,3 +21,12 @@ async def get_next_waiting_user(session: AsyncSession) -> Optional[User]:
 async def get_all_user_ids(session: AsyncSession) -> list[int]:
     result = await session.execute(select(User.id))
     return list(result.scalars().all())
+
+
+async def update_user_role(
+    db_session: AsyncSession,
+    user: User,
+    role: UserRole
+) -> None:
+    user.role = role
+    await db_session.commit()

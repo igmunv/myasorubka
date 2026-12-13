@@ -9,4 +9,5 @@ class ProjSubmitRejectState(StatesGroup):
 class BroadcastState(StatesGroup):
     waiting_for_text = State()
     waiting_for_check = State()
+    waiting_for_quest_send_main_keyboard = State()
     waiting_for_test_confirm = State()

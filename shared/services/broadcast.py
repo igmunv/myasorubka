@@ -1,24 +1,25 @@
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError, TelegramRetryAfter, TelegramAPIError
+from aiogram.types.reply_markup_union import ReplyMarkupUnion
 from aiogram.client.session.aiohttp import AiohttpSession
 
 import asyncio, logging
 
 
-async def run_broadcast(report_chat_id: int, user_ids: list[int], text: str, worker_bot: Bot, report_bot: Bot = None) -> None:
+async def run_broadcast(report_chat_id: int, user_ids: list[int], text: str, worker_bot: Bot, report_bot: Bot = None, reply_markup: ReplyMarkupUnion = None) -> None:
 
     sent = 0
     blocked = 0
 
     for user_id in user_ids:
         try:
-            await worker_bot.send_message(chat_id=user_id, text=text, parse_mode="HTML")
+            await worker_bot.send_message(chat_id=user_id, text=text, parse_mode="HTML", disable_web_page_preview=True, reply_markup=reply_markup)
             sent += 1
             await asyncio.sleep(0.05)  # ~20 сообщений в секунду, чтобы не упереться в лимиты
         except TelegramRetryAfter as e:
             await asyncio.sleep(e.retry_after + 0.5)
             try:
-                await worker_bot.send_message(chat_id=user_id, text=text, parse_mode="HTML", disable_web_page_preview=True)
+                await worker_bot.send_message(chat_id=user_id, text=text, parse_mode="HTML", disable_web_page_preview=True, reply_markup=reply_markup)
                 sent += 1
             except TelegramAPIError:
                 blocked += 1
