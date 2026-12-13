@@ -20,7 +20,8 @@ def normalize_text(text: str, capitalize_leading_ru: bool = True, ensure_trailin
     cleaned = cleaned.rstrip(".").strip()
 
     if ensure_trailing_dot and cleaned:
-        cleaned = f"{cleaned}."
+        if cleaned[-1] != "!" and cleaned[-1] != "?":
+            cleaned = f"{cleaned}."
 
     if capitalize_leading_ru and CYRILLIC_LOWER_RE.match(cleaned):
         cleaned = cleaned[0].upper() + cleaned[1:]
