@@ -16,6 +16,8 @@ from shared.db.models.project import ProjectStatus, Project, Category, SubCatego
 from shared.db.models.moderation import RegistrationModeration, ProjectsModeration
 from shared.db.requests.project import get_user_projects
 
+import texts.profile as txt
+
 import html
 
 
@@ -24,69 +26,20 @@ profile_router = Router()
 
 class IsAllowedUser(Filter):
     async def __call__(self, message: Message, user: User) -> bool:
-        return user.role != UserRole.NEW
+        return user.role == UserRole.DEVELOPER
 
 
 profile_router.message.filter(IsAllowedUser())
+profile_router.callback_query.filter(IsAllowedUser())
 
 
 @profile_router.message(StateFilter(None), F.text == "👤 Профиль")
 async def cmd_profile(message: Message, state: FSMContext, db_session: AsyncSession, user: User):
-
-    if user.status == UserStatus.NEW:
-        await message.answer(
-            "👤 <b>У тебя пока нет профиля на Мясорубке</b>\n\n"
-            "Создай профиль, чтобы отправлять свои проекты на батлы "
-            "и получать возможность продвигать их вместе с нашим комьюнити!\n\n"
-            "Регистрация займёт всего пару минут.",
-            parse_mode="HTML",
-            reply_markup=get_profile_keyboard(is_regstr=False)
-        )
-
-    elif user.status == UserStatus.FAIL:
-        record = await db_session.get(RegistrationModeration, message.from_user.id)
-        await message.answer(f"👤 <b>Твой профиль (<i>модерация не пройдена ❌</i>):</b>\n\n"
-                            f"Для участия в батлах, необходимо <b>обязательно пройти регистрацию</b>. "
-                            f"Посмотри причину неудачной проверки, и попробуй решить её:\n\n"
-                            f"<blockquote>{record.reason}</blockquote>\n\n"
-                            f"Данные, которые ты вводил:\n\n"
-                            f"👤 <b>Имя:</b> {html.escape(user.name)}\n"
-                            f"💬 <b>О себе:</b> {html.escape(user.about)}\n"
-                            f'🔗 <b>Ссылка:</b> {html.escape(user.portfolio)}\n\n'
-                            f"✏️ Исправь данные и отправь профиль на повторную модерацию.", 
-                            reply_markup=get_retry_registration_keyboard(),
-                            parse_mode="HTML",
-                            disable_web_page_preview=True
-                        )
-        
-    elif user.status == UserStatus.WAIT:
-        await message.answer(f"👤 <b>Твой профиль (<i>на модерации 🕘</i>):</b>\n\n"
-                            f"Так будет выглядеть твоя карточка в канале, если ты выиграешь батл 👇\n\n"
-                            f"<blockquote>🏛 <b>Зал славы: Название твоего проекта</b>\n\n"
-                            f"Здесь будет описание твоего проекта и причина его крутости...\n\n"
-                            f"🥇 <b>Победитель:</b> {html.escape(user.name)}\n"
-                            f"💬 <b>О себе:</b> {html.escape(user.about)}\n"
-                            f'<b><a href="{html.escape(user.portfolio)}">🔗 Найти меня можно здесь</a></b>\n\n'
-                            f'⭐️ <b>Давайте поддержим автора и его проект!</b></blockquote>\n\n'
-                            f"💡 Пока профиль не прошел модерацию, его нельзя редактировать. Я сообщу решение модерации.", 
-                            parse_mode="HTML",
-                            disable_web_page_preview=True
-                        )
-
-    elif user.status == UserStatus.READY:
-        await message.answer(f"👤 <b>Твой профиль (<i>проверено ✅</i>):</b>\n\n"
-                            f"Так будет выглядеть твоя карточка в канале, если ты выиграешь батл 👇\n\n"
-                            f"<blockquote>🏆 <b>Победитель МЯСОРУБКИ #123</b>\n\n"
-                            f"Здесь будет описание твоего проекта...\n\n"
-                            f"🥇 <b>Автор:</b> {html.escape(user.name)}\n"
-                            f"💬 <b>О себе:</b> {html.escape(user.about)}\n"
-                            f'<b><a href="{html.escape(user.portfolio)}">🔗 Найти меня можно здесь</a></b>\n\n'
-                            f'⭐️ <b>Давайте поддержим автора и его проект!</b></blockquote>\n\n'
-                            f"💡 Хочешь что-то поправить или посмотреть свои проекты? Жми кнопки ниже", 
-                            reply_markup=get_profile_keyboard(),
-                            parse_mode="HTML",
-                            disable_web_page_preview=True
-                        )
+    await message.answer(
+        await txt.get_profile_main_text(user, db_session),
+        parse_mode="HTML",
+        reply_markup=get_profile_keyboard(user)
+    )
 
 
 @profile_router.callback_query(StateFilter(None), F.data == "profile_edit")
@@ -167,7 +120,7 @@ async def process_butt_my_projects(callback: types.CallbackQuery, state: FSMCont
     projects = await get_user_projects(db_session, callback.from_user.id)
 
     if not projects:
-        await callback.message.answer(
+        await callback.message.edit_text(
             "📂 <b>У тебя пока нет добавленных проектов</b>\n\n"
             "Отправь проект на Мясорубку — "
             "и он появится здесь!",
@@ -185,10 +138,9 @@ async def process_butt_my_projects(callback: types.CallbackQuery, state: FSMCont
     keyboard = get_project_keyboard(current_index, len(projects), current_project.id)
     
     # 5. Отправляем сообщение пользователю
-    await callback.message.answer(
+    await callback.message.edit_text(
         text=text,
         reply_markup=keyboard,
-        parse_mode="HTML",
         disable_web_page_preview=True
     )
 
@@ -227,3 +179,12 @@ async def process_pagination(callback: types.CallbackQuery, callback_data: Proje
         disable_web_page_preview=True
     )
     await callback.answer() # Убираем часики с кнопки
+
+
+@profile_router.callback_query(StateFilter(None), F.data == "back_to_profile")
+async def handle_back_to_profile(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession, user: User):
+    await callback.message.edit_text(
+        await txt.get_profile_main_text(user, db_session),
+        parse_mode="HTML",
+        reply_markup=get_profile_keyboard(user)
+    )

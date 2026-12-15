@@ -3,7 +3,27 @@ from aiogram.types import ReplyKeyboardMarkup
 import math
 from aiogram.filters.callback_data import CallbackData
 from aiogram.utils.keyboard import InlineKeyboardBuilder, InlineKeyboardMarkup, InlineKeyboardButton
-from shared.db.models.user import User, UserRole
+from shared.db.models.user import User, UserRole, UserStatus
+
+
+def get_settings_keyboard(user_role: UserRole, is_profile: bool = False) -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру настроек на основе роли
+    is_profile - откуда пришло событие. от этого зависит будет ли кнопка назад
+    """
+    builder = InlineKeyboardBuilder()
+
+    role_change_text = "🛠 Стать разработчиком" if user_role == UserRole.USER else "🔍 Стать пользователем"
+    
+    builder.button(text=role_change_text, callback_data="settings:change_role")
+
+    if is_profile:
+        builder.button(text="👤 Назад в профиль", callback_data="back_to_profile")
+        builder.adjust(1, 1)
+    else:
+        builder.adjust(1)
+    
+    return builder.as_markup()
+
 
 def get_select_role_keyboard() -> InlineKeyboardMarkup:
     """Возвращает клавиатуру для выбора роли"""
@@ -38,6 +58,11 @@ def get_cancel_keyboard() -> ReplyKeyboardMarkup:
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=True)
 
 
+def get_main_keyboard(user_role: UserRole) -> ReplyKeyboardMarkup:
+    """Возвращает главную клавиатуру в зависимости от роли"""
+    return get_main_developer_keyboard() if user_role == UserRole.DEVELOPER else get_main_user_keyboard()
+
+
 def get_main_developer_keyboard() -> ReplyKeyboardMarkup:
     """Возвращает главную клавиатуру для разработчика"""
     builder = ReplyKeyboardBuilder()
@@ -64,13 +89,15 @@ def get_main_user_keyboard() -> ReplyKeyboardMarkup:
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
 
 
-def get_catalog_keyboard() -> InlineKeyboardMarkup:
+def get_catalog_keyboard(user_role: UserRole) -> InlineKeyboardMarkup:
     """Возвращает клавиатуру каталога"""
     builder = InlineKeyboardBuilder()
         
     builder.button(text="🏆 Зал славы", callback_data="catalog:hall_of_fame")
     builder.button(text="📦 Проекты", callback_data="catalog:projects")
-    builder.button(text="💬 Чаты", callback_data="catalog:chats")
+
+    if user_role == UserRole.DEVELOPER:
+        builder.button(text="💬 Чаты", callback_data="catalog:chats")
     
     # Располагаем их в один ряд (по 2 кнопки в строке)
     builder.adjust(1,1,1)
@@ -112,17 +139,29 @@ def get_retry_registration_keyboard() -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def get_profile_keyboard(is_regstr=True) -> InlineKeyboardMarkup:
+def get_profile_keyboard(user: User) -> InlineKeyboardMarkup:
     """Возвращает клавиатуру для работы с профилем"""
     builder = InlineKeyboardBuilder()
 
-    if is_regstr:
-        builder.button(text="✏️ Редактировать", callback_data="profile_edit")
-        builder.button(text="📁 Мои Проекты", callback_data="profile_projects")
-        builder.adjust(2)
-    else:
+    if user.status == UserStatus.NEW:
         builder.button(text="➕ Регистрация", callback_data="profile_registr")
-    
+        builder.button(text="⚙️ Настройки", callback_data="profile:settings")
+        builder.adjust(2)
+
+    elif user.status == UserStatus.FAIL:
+        builder.button(text="🔄 Попробовать еще раз", callback_data="retry_registration")
+        builder.button(text="⚙️ Настройки", callback_data="profile:settings")
+        builder.adjust(1,1)
+
+    elif user.status == UserStatus.WAIT:
+        builder.button(text="⚙️ Настройки", callback_data="profile:settings")
+
+    elif user.status == UserStatus.READY:
+        builder.button(text="✏️ Изменить", callback_data="profile_edit")
+        builder.button(text="📁 Мои Проекты", callback_data="profile_projects")
+        builder.button(text="⚙️ Настройки", callback_data="profile:settings")
+        builder.adjust(2, 1)
+        
     return builder.as_markup()
 
 
@@ -163,7 +202,48 @@ def get_edit_profile_keyboard() -> InlineKeyboardMarkup:
     """Возвращает клавиатуру для редактирования профиля"""
     builder = InlineKeyboardBuilder()
 
-    builder.button(text="✏️ Редактировать", callback_data="profile_edit")
+    builder.button(text="✏️ Изменить", callback_data="profile_edit")
+
+    return builder.as_markup()
+
+
+# Класс для пагинации проектов
+
+class CatalogProjectsPaginationCallback(CallbackData, prefix="cat_proj_page"):
+    index: int  # Индекс проекта в списке (0, 1, 2...)
+
+
+def get_catalog_projects_keyboard(
+    current_index: int,
+    total_count: int,
+) -> InlineKeyboardMarkup:
+    """Генерирует сетку клавиатуры для просмотра проектов в каталоге."""
+    builder = InlineKeyboardBuilder()
+
+    prev_index = current_index - 1 if current_index > 0 else total_count - 1
+    next_index = current_index + 1 if current_index < total_count - 1 else 0
+
+    builder.row(
+        InlineKeyboardButton(
+            text="◀️",
+            callback_data=CatalogProjectsPaginationCallback(index=prev_index).pack(),
+        ),
+        InlineKeyboardButton(
+            text=f"{current_index + 1} / {total_count}",
+            callback_data="projects:current"
+        ),
+        InlineKeyboardButton(
+            text="▶️",
+            callback_data=CatalogProjectsPaginationCallback(index=next_index).pack(),
+        ),
+    )
+
+    builder.row(
+        InlineKeyboardButton(
+            text="🗂️ Назад в каталог",
+            callback_data="back_to_catalog",
+        )
+    )
 
     return builder.as_markup()
 
@@ -174,49 +254,46 @@ class ProjectPaginationCallback(CallbackData, prefix="proj_page"):
     index: int  # Индекс проекта в списке (0, 1, 2...)
 
 
-def get_project_keyboard(current_index: int, total_count: int, project_id: int) -> InlineKeyboardMarkup:
-    """Генерирует сетку клавиатуры для просмотра проектов пользователя"""
+def get_project_keyboard(
+    current_index: int,
+    total_count: int,
+    project_id: int,
+) -> InlineKeyboardMarkup:
+    """Генерирует сетку клавиатуры для просмотра проектов пользователя."""
     builder = InlineKeyboardBuilder()
-    
-    # Кнопки навигации (Назад / Вперед) добавляем только если проектов больше одного
-    nav_buttons = []
-    
+
+    edit_button = InlineKeyboardButton(
+        text="✏️ Изменить",
+        callback_data=f"project_fix:{project_id}",
+    )
+
     if total_count > 1:
-        # Кнопка "Назад" (если это не первая страница)
         prev_index = current_index - 1 if current_index > 0 else total_count - 1
-        nav_buttons.append(
-            InlineKeyboardButton(
-                text="◀️ Назад", 
-                callback_data=ProjectPaginationCallback(index=prev_index).pack()
-            )
-        )
-        
-        # Кнопка "Редактировать" (по центру)
-        nav_buttons.append(
-            InlineKeyboardButton(
-                text="✏️ Редактировать", 
-                callback_data=f"project_fix:{project_id}"  
-            )
-        )
-        
-        # Кнопка "Вперед" (если это не последняя страница)
         next_index = current_index + 1 if current_index < total_count - 1 else 0
-        nav_buttons.append(
+
+        builder.row(
             InlineKeyboardButton(
-                text="Вперед ▶️", 
-                callback_data=ProjectPaginationCallback(index=next_index).pack()
-            )
+                text="◀️",
+                callback_data=ProjectPaginationCallback(index=prev_index).pack(),
+            ),
+            edit_button,
+            InlineKeyboardButton(
+                text="▶️",
+                callback_data=ProjectPaginationCallback(index=next_index).pack(),
+            ),
         )
-        # Добавляем в ряд
-        builder.row(*nav_buttons)
     else:
-        # Если проект всего один, показываем только кнопку редактирования
-        builder.button(
-            text="✏️ Редактировать", 
-            callback_data=f"project_fix:{project_id}"
+        builder.row(edit_button)
+
+    builder.row(
+        InlineKeyboardButton(
+            text="👤 Назад в профиль",
+            callback_data="back_to_profile",
         )
-        
+    )
+
     return builder.as_markup()
+
 
 # Класс для пагинации проектов Зала славы
 
@@ -224,34 +301,38 @@ class HallOfFamePaginationCallback(CallbackData, prefix="hof_page"):
     index: int  # Индекс проекта в списке (0, 1, 2...)
 
 
-def get_halloffame_keyboard(current_index: int, total_count: int) -> InlineKeyboardMarkup:
-    """Генерирует сетку клавиатуры для просмотра проектов Зала славы"""
+def get_halloffame_keyboard(
+    current_index: int,
+    total_count: int
+) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    
-    # Кнопки навигации (Назад / Вперед) добавляем только если проектов больше одного
-    nav_buttons = []
-    
+
     if total_count > 1:
-        # Кнопка "Назад" (если это не первая страница)
         prev_index = current_index - 1 if current_index > 0 else total_count - 1
-        nav_buttons.append(
-            InlineKeyboardButton(
-                text="◀️ Назад", 
-                callback_data=HallOfFamePaginationCallback(index=prev_index).pack()
-            )
-        )
-        
-        # Кнопка "Вперед" (если это не последняя страница)
         next_index = current_index + 1 if current_index < total_count - 1 else 0
-        nav_buttons.append(
+
+        builder.row(
             InlineKeyboardButton(
-                text="Вперед ▶️", 
+                text="◀️",
+                callback_data=HallOfFamePaginationCallback(index=prev_index).pack()
+            ),
+            InlineKeyboardButton(
+                text=f"{current_index + 1} / {total_count}",
+                callback_data="hall_of_fame:current"
+            ),
+            InlineKeyboardButton(
+                text="▶️",
                 callback_data=HallOfFamePaginationCallback(index=next_index).pack()
             )
         )
-        # Добавляем в ряд
-        builder.row(*nav_buttons)
-        
+
+    builder.row(
+        InlineKeyboardButton(
+            text="🗂️ Назад в каталог",
+            callback_data="back_to_catalog"
+        )
+    )
+
     return builder.as_markup()
 
 

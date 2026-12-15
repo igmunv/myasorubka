@@ -9,11 +9,13 @@ from shared.db.conn import async_session_maker
 from database.init_categories import sync_categories as sync_db_cats
 
 from handlers.general import general_router
-from handlers.registration import registration_router
-from handlers.project_submit import project_submit_router
-from handlers.profile import profile_router
+from handlers.developer.registration import registration_router
+from handlers.developer.project_submit import project_submit_router
+from handlers.developer.profile import profile_router
 from handlers.fallback import fallback_router
 from handlers.welcome import welcome_router
+from handlers.settings import settings_router
+from handlers.catalog import catalog_router
 
 from middlewares.db import DbSessionMiddleware
 from middlewares.welcome import WelcomeUserMiddleware
@@ -23,6 +25,7 @@ from shared.utils.bot import create_bot
 from shared.utils.redis import get_redis_url
 
 from background import start_notification_worker
+
 
 async def main():
 
@@ -44,13 +47,14 @@ async def main():
     dp.update.middleware(WelcomeUserMiddleware())
 
     dp.include_router(welcome_router)
+    dp.include_router(settings_router)
+    dp.include_router(catalog_router)
     dp.include_router(profile_router)
     dp.include_router(registration_router)
     dp.include_router(project_submit_router)
     dp.include_router(general_router)
     dp.include_router(fallback_router)
     
-
     asyncio.create_task(start_notification_worker(bot))
 
     await bot.delete_webhook(drop_pending_updates=True)

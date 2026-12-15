@@ -32,11 +32,19 @@ class IsAllowedUser(Filter):
 
 
 welcome_router.message.filter(IsAllowedUser())
+welcome_router.callback_query.filter(IsAllowedUser())
+
+
+@welcome_router.message(CommandStart())
+async def cmd_start(message: Message, state: FSMContext, db_session: AsyncSession, user: User):
+    await state.clear()
+    await message.answer(txt.WELCOME_TEXT, reply_markup=get_go_keyboard())
 
 
 @welcome_router.callback_query(StateFilter(None), F.data == "go")
 async def process_welcome_go(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
     await state.set_state(RoleSelectState.waiting_for_select)
+    await callback.message.delete()
     await callback.message.answer(txt.SELECT_ROLE, reply_markup=get_select_role_keyboard())
     await callback.answer()
 
@@ -57,6 +65,11 @@ async def process_selected_role_user(callback: types.CallbackQuery, state: FSMCo
     await callback.answer()
 
 
+@welcome_router.message(RoleSelectState.waiting_for_select)
+async def catch_all_messages(message: Message) -> None:
+    await message.answer(txt.SELECT_ROLE, reply_markup=get_select_role_keyboard())
+
+
 @welcome_router.message()
 async def catch_all_messages(message: Message) -> None:
     await message.answer(txt.WELCOME_TEXT, reply_markup=get_go_keyboard())
@@ -64,4 +77,4 @@ async def catch_all_messages(message: Message) -> None:
 
 @welcome_router.callback_query()
 async def catch_all_callbacks(callback: types.CallbackQuery) -> None:
-    await callback.answer("Кнопка устарела или не обрабатывается", show_alert=False)
+    await callback.answer(txt.FALLBACK_CALLBACK_BUTTONS, show_alert=False)

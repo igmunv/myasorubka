@@ -23,10 +23,11 @@ registration_router = Router()
 
 class IsAllowedUser(Filter):
     async def __call__(self, message: Message, user: User) -> bool:
-        return user.role != UserRole.NEW
+        return user.role == UserRole.DEVELOPER
 
 
 registration_router.message.filter(IsAllowedUser())
+registration_router.callback_query.filter(IsAllowedUser())
 
 
 redis_client = get_redis_client()
@@ -40,7 +41,7 @@ MIN_ABOUT_SIZE = 50
 
 
 @registration_router.message(RegistrationState(), F.text == "❌ Отмена")
-async def cmd_cancel(message: Message, state: FSMContext):
+async def cmd_cancel(message: Message, state: FSMContext, user: User):
 
     user_data = await state.get_data()
     is_edit = user_data["is_edit"]
@@ -53,7 +54,7 @@ async def cmd_cancel(message: Message, state: FSMContext):
             "🙅‍♂️ <b>Редактирование профиля отменено</b>\n\n"
             "Все изменения отменены. Твой прежний профиль остался без изменений.",
             parse_mode="HTML",
-            reply_markup=get_main_keyboard_by_user_role()
+            reply_markup=get_main_keyboard_by_user_role(user)
         )
 
     else:
@@ -63,7 +64,7 @@ async def cmd_cancel(message: Message, state: FSMContext):
             "Твой профиль не отправлен на модерацию. "
             "Когда будешь готов, сможешь начать регистрацию заново.",
             parse_mode="HTML",
-            reply_markup=get_main_keyboard_by_user_role()
+            reply_markup=get_main_keyboard_by_user_role(user)
         )
 
 
@@ -350,5 +351,5 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
         "на Мясорубку!\n\n"
         "📩 О результате проверки я сообщу.",
         parse_mode="HTML",
-        reply_markup=get_main_keyboard_by_user_role()
+        reply_markup=get_main_keyboard_by_user_role(user)
     )

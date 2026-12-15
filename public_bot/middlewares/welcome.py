@@ -45,6 +45,8 @@ class WelcomeUserMiddleware(BaseMiddleware):
                     await db_session.rollback()
                     raise
 
+                data["user"] = user
+
                 message = getattr(event, "message", None)
 
                 if isinstance(message, Message) and bot:

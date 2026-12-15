@@ -12,6 +12,7 @@ from states import BroadcastState
 from shared.config import config
 
 from shared.db.requests.user import get_all_user_ids
+from shared.db.models.user import User
 
 from shared.services.broadcast import run_broadcast
 from shared.services.tasks import start_background_task
@@ -153,7 +154,9 @@ async def process_yes_test_confirm(callback: types.CallbackQuery, state: FSMCont
             text=text,
             worker_bot=public_bot,
             report_bot=callback.bot,
-            reply_markup=get_main_keyboard_by_user_role() if send_main_keyboard else None
+            reply_markup=None, 
+            keyboard_by_role=True,
+            db_session=db_session
         )
     )
 
