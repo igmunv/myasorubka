@@ -18,3 +18,17 @@ FIND_CHAT_MEMBER_COUNT = (
 FIND_CHAT_ACTIVITY = (
     "какая активность должна быть в чате"
 )
+
+CHATS_NOT_FOUND = (
+    "😕 <b>Чатов не найдено</b>\n\n"
+    "По заданным критериям не удалось найти подходящие чаты.\n\n"
+    "Попробуй изменить условия поиска или посмотреть все чаты."
+)
+
+CHAT_CARD = (
+    '<b><a href="{link}">{name}</a></b>\n\n'
+    "👥 <b>Участников:</b> {members_count}\n"
+    "{activity_emoji} <b>Активность:</b> {activity}\n"
+    "🌐 <b>Язык:</b> {language}\n"
+    "📢 <b>Самореклама:</b> {promo}"
+)

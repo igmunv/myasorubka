@@ -79,21 +79,31 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shared.db.models.chat import Chat, ActivityLevels
 
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from shared.db.models.chat import Chat, ActivityLevels
+
+
 async def find_chats(
     session: AsyncSession,
-    category_id: int | None,
-    self_promo_allowed: bool | None,
-    min_members: int | None,
-    activity: str | None,
+    category_id: int | None = None,
+    self_promo_allowed: bool | None = None,
+    min_members: int | None = None,
+    activity: str | None = None,
+    offset: int = 0,
+    limit: int | None = None,
 ) -> list[Chat]:
 
-    query = select(Chat)
+    query = (
+        select(Chat)
+        .options(selectinload(Chat.categories))
+    )
 
     if category_id is not None:
-        query = (
-            query
-            .join(Chat.categories)
-            .where(Chat.categories.any(id=category_id))
+        query = query.where(
+            Chat.categories.any(id=category_id)
         )
 
     if self_promo_allowed is not None:
@@ -112,10 +122,16 @@ async def find_chats(
         )
 
     query = query.order_by(
-        Chat.members_count.desc(),
-        Chat.name
+        Chat.members_count.asc(),
+        Chat.name.asc(),
+        Chat.id.asc()
     )
 
-    result = await session.execute(query)
+    query = query.offset(offset)
 
-    return result.scalars().unique().all()
+    if limit is not None:
+        query = query.limit(limit)
+
+    result = await session.scalars(query)
+
+    return list(result.all())

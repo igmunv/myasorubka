@@ -32,3 +32,4 @@ class ChatsFindState(StatesGroup):
     waiting_for_self_promo_allowed = State()
     waiting_for_member_count = State()
     waiting_for_activity = State()
+    viewing_results = State()

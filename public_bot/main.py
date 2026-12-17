@@ -18,9 +18,11 @@ from handlers.welcome import welcome_router
 from handlers.settings import settings_router
 from handlers.catalog import catalog_router
 from handlers.chats import chats_router
+from handlers.projects import projects_router
 
 from middlewares.db import DbSessionMiddleware
 from middlewares.welcome import WelcomeUserMiddleware
+from middlewares.chat_search import ChatSearchMiddleware
 
 from shared.config import config
 from shared.utils.bot import create_bot
@@ -49,9 +51,14 @@ async def main():
     dp.update.middleware(DbSessionMiddleware())
     dp.update.middleware(WelcomeUserMiddleware())
 
+    dp.message.outer_middleware(ChatSearchMiddleware())
+
     dp.include_router(welcome_router)
-    dp.include_router(settings_router)
+    
     dp.include_router(chats_router)
+    dp.include_router(projects_router)
+
+    dp.include_router(settings_router)
     dp.include_router(catalog_router)
     dp.include_router(profile_router)
     dp.include_router(registration_router)

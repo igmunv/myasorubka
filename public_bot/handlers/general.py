@@ -34,3 +34,8 @@ async def cmd_start(message: Message, state: FSMContext, db_session: AsyncSessio
 
     else:
         await message.answer(f"С возвращением, {user.name}!", reply_markup=get_main_keyboard_by_user_role(user))
+
+
+@general_router.callback_query(F.data == "noop")
+async def process_noop(callback: types.CallbackQuery):
+    await callback.answer()

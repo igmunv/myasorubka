@@ -23,11 +23,6 @@ HALL_OF_FAME_EMPTY = (
 )
 
 
-PROJECTS_EMPTY = (
-    "🦗 Проектов пока что нет..."
-)
-
-
 def hall_of_fame_project(project: Project):
     return (
         f'🏛 <b>Зал славы</b>\n\n'
@@ -35,10 +30,4 @@ def hall_of_fame_project(project: Project):
         f'🥇 <b>Автор:</b> {html.escape(project.user.name)}\n'
         f'💬 <b>О себе:</b> {html.escape(project.user.about)}\n'
         f'<b><a href="{html.escape(project.user.portfolio)}">🔗 Найти автора можно здесь</a></b>\n'
-    )
-
-
-def project_info(project: Project):
-    return (
-        f"Проект: {project.name}"
     )

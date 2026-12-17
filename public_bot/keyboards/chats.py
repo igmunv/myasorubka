@@ -7,6 +7,15 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder, InlineKeyboardMarkup, 
 from shared.db.models.chat import ChatCategory, ActivityLevels
 
 
+def add_cancel_button(builder: InlineKeyboardBuilder):
+    builder.row(
+        InlineKeyboardButton(
+            text="↩️ Отменить поиск",
+            callback_data="chats:find:cancel"
+        )
+    )
+
+
 class ChatCategoryPagination(CallbackData, prefix="chat_cat_page"):
     page: int
 
@@ -40,7 +49,7 @@ def get_chat_categories_keyboard(
 
     builder.row(
         InlineKeyboardButton(
-            text="🌐 Все категории",
+            text="🤷 Неважно",
             callback_data="chats:find:category:all"
         )
     )
@@ -80,6 +89,8 @@ def get_chat_categories_keyboard(
 
     builder.row(*nav_buttons)
 
+    add_cancel_button(builder)
+
     return builder.as_markup()
 
 
@@ -90,7 +101,10 @@ def get_chat_self_promo_keyboard() -> InlineKeyboardMarkup:
     builder.button(text="❌ Нет", callback_data="chats:find:promo:no")
     builder.button(text="🤷 Неважно", callback_data="chats:find:promo:any")
 
-    builder.adjust(1)
+    builder.adjust(2,1)
+
+    add_cancel_button(builder)
+
     return builder.as_markup()
 
 
@@ -98,12 +112,11 @@ def get_chat_member_count_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
     options = [
-        ("Неважно", 0),
         ("100+", 100),
         ("500+", 500),
         ("1 000+", 1000),
         ("5 000+", 5000),
-        ("10 000+", 10000),
+        ("🤷 Неважно", 0),
     ]
 
     for label, count in options:
@@ -112,7 +125,10 @@ def get_chat_member_count_keyboard() -> InlineKeyboardMarkup:
             callback_data=f"chats:find:members:{count}"
         )
 
-    builder.adjust(2)
+    builder.adjust(2, 2, 1)
+
+    add_cancel_button(builder)
+
     return builder.as_markup()
 
 
@@ -132,9 +148,69 @@ def get_chat_activity_keyboard() -> InlineKeyboardMarkup:
         callback_data=f"chats:find:activity:{ActivityLevels.LOW.value}"
     )
     builder.button(
-        text="Неважно",
+        text="🤷 Неважно",
         callback_data="chats:find:activity:any"
     )
 
     builder.adjust(1)
+
+    add_cancel_button(builder)
+
+    return builder.as_markup()
+
+
+
+class ChatPage(CallbackData, prefix="chat_page"):
+    page: int = 0
+    category: int | None = None
+    promo: str = "any"
+    members: int = 0
+    activity: str = "any"
+
+
+def get_catalog_chats_keyboard(
+    current_index: int,
+    total_count: int,
+    chat_link: str,
+    page: ChatPage,
+) -> InlineKeyboardMarkup:
+    """Генерирует клавиатуру для просмотра чатов в каталоге."""
+    builder = InlineKeyboardBuilder()
+
+    prev_index = (current_index - 1) % total_count
+    next_index = (current_index + 1) % total_count
+
+    builder.row(
+        InlineKeyboardButton(
+            text="🔗 Перейти в чат",
+            url=chat_link
+        )
+    )
+
+    builder.row(
+        InlineKeyboardButton(
+            text="◀️",
+            callback_data=page.model_copy(
+                update={"page": prev_index}
+            ).pack() if total_count > 1 else "chats:current",
+        ),
+        InlineKeyboardButton(
+            text=f"{current_index + 1} / {total_count}",
+            callback_data="chats:current"
+        ),
+        InlineKeyboardButton(
+            text="▶️",
+            callback_data=page.model_copy(
+                update={"page": next_index}
+            ).pack() if total_count > 1 else "chats:current",
+        ),
+    )
+
+    builder.row(
+        InlineKeyboardButton(
+            text="💬 В меню чатов",
+            callback_data="catalog:chats",
+        )
+    )
+
     return builder.as_markup()

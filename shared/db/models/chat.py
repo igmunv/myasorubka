@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING
 
 
 class ActivityLevels(str, enum.Enum):
-    HIGH = "high" # собран, но не опубликован
-    MEDIUM = "medium" # идет
-    LOW = "low" # завершен
+    HIGH = "high"      # Высокая активность
+    MEDIUM = "medium"  # Средняя активность
+    LOW = "low"        # Низкая активность
 
 
 class ChatCategory(Base):
@@ -32,7 +32,11 @@ class Chat(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
 
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    link: Mapped[str] = mapped_column(Text, nullable=False)
+    link: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+        unique=True
+    )
 
     # Отдельная таблица с категориями чата, т.к может быть несколько категорий у одного чата
 

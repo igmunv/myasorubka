@@ -1,36 +1,91 @@
-from aiogram import Router, F, types
-from aiogram.types import Message
-from aiogram.filters import CommandStart
+from contextlib import suppress
+
+from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.filters import Filter, StateFilter
+from aiogram.filters.callback_data import CallbackData
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message
-from aiogram.filters import StateFilter, Filter
+from aiogram.types import (
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message
+)
+from contextlib import suppress
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.dispatcher.event.bases import SkipHandler
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from states import ChatsFindState
-
-from shared.keyboards import get_chats_view_keyboard
-
-from keyboards.chats import get_chat_categories_keyboard, get_chat_member_count_keyboard, get_chat_activity_keyboard, get_chat_self_promo_keyboard
-from keyboards.chats import ChatCategoryPagination, ChatCategorySelect
-
-from shared.db.models.user import User, UserStatus, UserRole
-from shared.db.models.battle import BattleWinner
-from shared.db.models.project import Project
-from shared.db.models.chat import ChatCategory, Chat
-
-from shared.db.requests.battle import get_battle_winners
-from shared.db.requests.project import get_projects_count, get_projects
-from shared.db.requests.chat import get_all_chat_categories,find_chats
-
 import texts.chats as txt
+
+from html import escape
+
+from keyboards.chats import (
+    ChatPage,
+    get_catalog_chats_keyboard,
+    ChatCategoryPagination,
+    ChatCategorySelect,
+    get_chat_activity_keyboard,
+    get_chat_categories_keyboard,
+    get_chat_member_count_keyboard,
+    get_chat_self_promo_keyboard,
+)
+
+from shared.db.models.chat import ChatCategory
+from shared.db.models.user import User, UserRole
+
+from shared.db.requests.chat import (
+    find_chats,
+    get_all_chat_categories
+)
+
+from shared.keyboards import (
+    get_chats_view_keyboard,
+    get_main_keyboard,
+    send_cancel_keyboard
+)
+
+from states import ChatsFindState as Search
 
 
 chats_router = Router()
 
 
+PROMO = {
+    "yes": True,
+    "no": False,
+    "any": None
+}
+
+ACTIVITY = {
+    "high": "высокая",
+    "medium": "средняя",
+    "low": "низкая"
+}
+
+ACTIVITY_EMOJIES = {
+    "high": "🔥",
+    "medium": "⚡",
+    "low": "💤"
+}
+
+SEARCH_STEPS = (
+    Search.waiting_for_select_category,
+    Search.waiting_for_self_promo_allowed,
+    Search.waiting_for_member_count,
+    Search.waiting_for_activity,
+)
+
+
+# ==================== ФИЛЬТРЫ ====================
+
 class IsAllowedUser(Filter):
-    async def __call__(self, message: Message, user: User) -> bool:
+    async def __call__(
+        self,
+        event: Message | CallbackQuery,
+        user: User
+    ) -> bool:
         return user.role == UserRole.DEVELOPER
 
 
@@ -38,195 +93,361 @@ chats_router.message.filter(IsAllowedUser())
 chats_router.callback_query.filter(IsAllowedUser())
 
 
-@chats_router.callback_query(StateFilter(None), F.data == "catalog:chats")
-async def cmd_chats(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
-    await callback.message.edit_text(
+# ==================== МЕНЮ КАТАЛОГА ====================
+
+async def show_menu(
+    message: Message,
+    user: User,
+    notice: str
+):
+    await message.answer(
+        text=notice,
+        reply_markup=get_main_keyboard(user.role)
+    )
+
+    await message.answer(
         text=txt.SELECT_CHATS_VIEW,
-        reply_markup=get_chats_view_keyboard(),
-        disable_web_page_preview=True
+        reply_markup=get_chats_view_keyboard()
     )
 
 
-@chats_router.callback_query(StateFilter(None), F.data == "chats:find")
+@chats_router.callback_query(
+    StateFilter(None),
+    F.data == "catalog:chats"
+)
+async def cmd_chats(callback: CallbackQuery):
+    await callback.answer()
+
+    await callback.message.edit_text(
+        text=txt.SELECT_CHATS_VIEW,
+        reply_markup=get_chats_view_keyboard()
+    )
+
+
+# ==================== ОТМЕНА ПОИСКА ====================
+
+@chats_router.callback_query(
+    StateFilter(*SEARCH_STEPS),
+    F.data == "chats:find:cancel"
+)
+async def cancel_find_chats(
+    callback: CallbackQuery,
+    state: FSMContext
+):
+    await state.clear()
+
+    await callback.answer("Поиск отменён")
+
+    await callback.message.edit_text(
+        text=txt.SELECT_CHATS_VIEW,
+        reply_markup=get_chats_view_keyboard()
+    )
+
+
+# ==================== НАЧАЛО ПОИСКА ====================
+
+
+@chats_router.callback_query(
+    StateFilter(None),
+    F.data == "chats:find"
+)
 async def cmd_find(
-    callback: types.CallbackQuery,
+    callback: CallbackQuery,
     state: FSMContext,
     db_session: AsyncSession
 ):
-    categories = await get_all_chat_categories(session=db_session)
+    await callback.answer()
 
-    keyboard = get_chat_categories_keyboard(
-        categories=categories,
-        page=0,
-        items_per_page=5
+    categories = await get_all_chat_categories(
+        session=db_session
     )
 
     await state.clear()
-    await state.set_state(ChatsFindState.waiting_for_select_category)
+
+    await state.set_state(
+        Search.waiting_for_select_category
+    )
+
+    await state.update_data(
+        search_message_id=callback.message.message_id
+    )
 
     await callback.message.edit_text(
         text=txt.FIND_CHAT_SELECT_CATEGORY,
-        reply_markup=keyboard
+        reply_markup=get_chat_categories_keyboard(
+            categories=categories
+        )
     )
 
+
+# ==================== ПАГИНАЦИЯ КАТЕГОРИЙ ====================
+
+@chats_router.callback_query(
+    Search.waiting_for_select_category,
+    F.data == "noop"
+)
+async def noop(callback: CallbackQuery):
     await callback.answer()
 
 
 @chats_router.callback_query(
-    ChatCategoryPagination.filter(),
-    ChatsFindState.waiting_for_select_category
+    Search.waiting_for_select_category,
+    ChatCategoryPagination.filter()
 )
-async def process_chat_category_pagination(
-    callback: types.CallbackQuery,
+async def paginate_categories(
+    callback: CallbackQuery,
     callback_data: ChatCategoryPagination,
     db_session: AsyncSession
 ):
-    categories = await get_all_chat_categories(session=db_session)
-
-    keyboard = get_chat_categories_keyboard(
-        categories=categories,
-        page=callback_data.page,
-        items_per_page=5
-    )
-
-    await callback.message.edit_reply_markup(reply_markup=keyboard)
     await callback.answer()
 
-
-@chats_router.callback_query(
-    ChatsFindState.waiting_for_select_category,
-    ChatCategorySelect.filter()
-)
-async def process_find_category(
-    callback: types.CallbackQuery,
-    callback_data: ChatCategorySelect,
-    state: FSMContext,
-    db_session: AsyncSession
-):
-    category = await db_session.get(ChatCategory, callback_data.id)
-
-    if category is None:
-        await callback.answer("Категория не найдена", show_alert=True)
-        return
-
-    await state.update_data(
-        category_id=category.id,
-        category_name=category.name
+    categories = await get_all_chat_categories(
+        session=db_session
     )
 
-    await state.set_state(ChatsFindState.waiting_for_self_promo_allowed)
+    await callback.message.edit_reply_markup(
+        reply_markup=get_chat_categories_keyboard(
+            categories=categories,
+            page=callback_data.page
+        )
+    )
+
+
+# ==================== ВЫБОР КАТЕГОРИИ ====================
+
+@chats_router.callback_query(
+    Search.waiting_for_select_category,
+    ChatCategorySelect.filter()
+)
+@chats_router.callback_query(
+    Search.waiting_for_select_category,
+    F.data == "chats:find:category:all"
+)
+async def select_category(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db_session: AsyncSession,
+    callback_data: ChatCategorySelect | None = None,
+):
+    category_id = callback_data.id if callback_data else None
+
+    if category_id is not None:
+        category = await db_session.get(
+            ChatCategory,
+            category_id
+        )
+
+        if category is None:
+            await callback.answer(
+                "Категория не найдена",
+                show_alert=True
+            )
+            return
+
+    await callback.answer()
+
+    await state.update_data(
+        category=category_id
+    )
+
+    await state.set_state(
+        Search.waiting_for_self_promo_allowed
+    )
 
     await callback.message.edit_text(
         text=txt.FIND_CHAT_SELF_PROMO_ALLOWED,
         reply_markup=get_chat_self_promo_keyboard()
     )
 
-    await callback.answer()
 
+# ==================== ВЫБОР САМОРЕКЛАМЫ ====================
 
 @chats_router.callback_query(
-    ChatsFindState.waiting_for_self_promo_allowed,
-    F.data.startswith("chats:find:promo:")
+    Search.waiting_for_self_promo_allowed,
+    F.data.in_({
+        f"chats:find:promo:{v}" for v in PROMO
+    })
 )
-async def process_find_self_promo(
-    callback: types.CallbackQuery,
+async def select_promo(
+    callback: CallbackQuery,
     state: FSMContext
 ):
-    choice = callback.data.rsplit(":", 1)[-1]
+    await callback.answer()
 
-    promo_values = {
-        "yes": True,
-        "no": False,
-        "any": None,
-    }
+    choice = callback.data.rsplit(":", 1)[1]
 
     await state.update_data(
-        self_promo_allowed=promo_values[choice]
+        promo=choice
     )
-    await state.set_state(ChatsFindState.waiting_for_member_count)
+
+    await state.set_state(
+        Search.waiting_for_member_count
+    )
 
     await callback.message.edit_text(
         text=txt.FIND_CHAT_MEMBER_COUNT,
         reply_markup=get_chat_member_count_keyboard()
     )
-    await callback.answer()
 
+
+# ==================== КОЛИЧЕСТВО УЧАСТНИКОВ ====================
 
 @chats_router.callback_query(
-    ChatsFindState.waiting_for_member_count,
-    F.data.startswith("chats:find:members:")
+    Search.waiting_for_member_count,
+    F.data.regexp(r"^chats:find:members:[0-9]{1,9}$")
 )
-async def process_find_member_count(
-    callback: types.CallbackQuery,
+async def select_members(
+    callback: CallbackQuery,
     state: FSMContext
 ):
-    member_count = int(callback.data.rsplit(":", 1)[-1])
+    await callback.answer()
+
+    members = int(callback.data.rsplit(":", 1)[1])
 
     await state.update_data(
-        min_members=member_count if member_count > 0 else None
+        members=members
     )
-    await state.set_state(ChatsFindState.waiting_for_activity)
+
+    await state.set_state(
+        Search.waiting_for_activity
+    )
 
     await callback.message.edit_text(
         text=txt.FIND_CHAT_ACTIVITY,
         reply_markup=get_chat_activity_keyboard()
     )
-    await callback.answer()
 
+
+# ==================== ВЫБОР АКТИВНОСТИ ====================
 
 @chats_router.callback_query(
-    ChatsFindState.waiting_for_activity,
-    F.data.startswith("chats:find:activity:")
+    Search.waiting_for_activity,
+    F.data.in_({
+        f"chats:find:activity:{v}"
+        for v in (*ACTIVITY, "any")
+    }),
 )
-async def process_find_activity(
-    callback: types.CallbackQuery,
+async def select_activity(
+    callback: CallbackQuery,
     state: FSMContext,
     db_session: AsyncSession
 ):
-    activity = callback.data.rsplit(":", 1)[-1]
+    data = await state.get_data()
 
-    await state.update_data(
-        activity=None if activity == "any" else activity
+    page = ChatPage(
+        category=data["category"],
+        promo=data["promo"],
+        members=data["members"],
+        activity=callback.data.rsplit(":", 1)[1],
     )
 
-    filters = await state.get_data()
-
-    chats = await find_chats(
+    await show_results(
+        callback=callback,
         session=db_session,
-        category_id=filters["category_id"],
-        self_promo_allowed=filters["self_promo_allowed"],
-        min_members=filters["min_members"],
-        activity=filters["activity"],
+        page=page,
+        state=state
     )
 
-    await state.clear()
 
+# ==================== ПРОСМОТР ЧАТОВ ====================
+
+@chats_router.callback_query(
+    StateFilter(None),
+    F.data == "chats:all"
+)
+@chats_router.callback_query(
+    StateFilter(None),
+    ChatPage.filter()
+)
+async def browse(
+    callback: CallbackQuery,
+    db_session: AsyncSession,
+    callback_data: ChatPage | None = None
+):
+    await show_results(
+        callback=callback,
+        session=db_session,
+        page=callback_data or ChatPage()
+    )
+
+
+# ==================== ОТОБРАЖЕНИЕ РЕЗУЛЬТАТОВ ====================
+
+async def show_results(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    page: ChatPage,
+    state: FSMContext | None = None,
+):
+    # Проверяем корректность критериев
+    if page.promo not in PROMO or page.activity not in (*ACTIVITY, "any"):
+        await callback.answer("Некорректные параметры поиска")
+        return
+
+    # Получаем чаты с учётом критериев
+    chats = await find_chats(
+        session=session,
+        category_id=page.category,
+        self_promo_allowed=PROMO[page.promo],
+        min_members=page.members or None,
+        activity=None if page.activity == "any" else page.activity,
+    )
+
+    # Завершаем сбор критериев
+    if state is not None:
+        await state.clear()
+
+    # Если чаты не найдены
     if not chats:
-        await callback.message.edit_text(
-            "😕 По заданным критериям чатов не найдено.\n\n"
-            "Попробуй изменить условия поиска.",
-            reply_markup=None
-        )
-    else:
-        await callback.message.edit_text(
-            f"🔎 Найдено чатов: {len(chats)}",
-            reply_markup=None
+        await callback.answer(
+            "😕 Чатов с такими критериями не найдено."
+            if state is not None
+            else "😕 В каталоге пока нет чатов."
         )
 
-        # Здесь следующим шагом подключим показ карточек чатов.
+        if callback.data != "chats:all":
+            await callback.message.edit_text(
+                text=txt.SELECT_CHATS_VIEW,
+                reply_markup=get_chats_view_keyboard()
+            )
+
+        return
 
     await callback.answer()
 
+    total = len(chats)
 
+    # Определяем текущую страницу
+    index = max(0, min(page.page, total - 1))
 
+    chat = chats[index]
 
+    members_count=f"{chat.members_count:,}".replace(",", " ")
+    text = txt.CHAT_CARD.format(
+        link=escape(chat.link),
+        name=escape(chat.name),
+        members_count=members_count,
+        activity_emoji=ACTIVITY_EMOJIES[chat.activity_level.value],
+        activity=ACTIVITY[chat.activity_level.value],
+        language=escape(chat.language),
+        promo="разрешена" if chat.self_promo_allowed else "запрещена"
+    )
 
-
-
-@chats_router.callback_query(StateFilter(None), F.data == "chats:all")
-async def cmd_all(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
     await callback.message.edit_text(
-        text=txt.SELECT_CHATS_VIEW,
-        reply_markup=get_chats_view_keyboard(),
+        text=text,
+        reply_markup=get_catalog_chats_keyboard(
+            current_index=index,
+            total_count=total,
+            chat_link=chat.link,
+            page=page,
+        ),
         disable_web_page_preview=True
     )
+
+
+@chats_router.callback_query(
+    StateFilter(None),
+    F.data == "chats:current"
+)
+async def current_chat_page(callback: CallbackQuery):
+    await callback.answer()

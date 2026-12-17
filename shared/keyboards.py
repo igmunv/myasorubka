@@ -9,12 +9,24 @@ from shared.db.models.user import User, UserRole, UserStatus
 def get_chats_view_keyboard() -> InlineKeyboardMarkup:
     """Возвращает клавиатуру для выбора режима просмотра чатов"""
     builder = InlineKeyboardBuilder()
-        
-    builder.button(text="🔍 Найти чат", callback_data="chats:find")
-    builder.button(text="💬 Все чаты", callback_data="chats:all")
-    
-    builder.adjust(1,1)
-    
+
+    builder.button(
+        text="🔍 Найти чат",
+        callback_data="chats:find"
+    )
+
+    builder.button(
+        text="💬 Все чаты",
+        callback_data="chats:all"
+    )
+
+    builder.button(
+        text="🗂️ Назад в каталог",
+        callback_data="back_to_catalog"
+    )
+
+    builder.adjust(1)
+
     return builder.as_markup()
 
 
