@@ -15,9 +15,7 @@ from shared.db.models.battle import BattleWinner
 from shared.db.models.project import Project
 
 from shared.db.requests.battle import get_battle_winners
-from shared.db.requests.project import get_all_projects
-
-import html
+from shared.db.requests.project import get_projects_count, get_projects
 
 import texts.catalog as txt
 
@@ -106,20 +104,31 @@ async def process_hof_pagination(callback: types.CallbackQuery, callback_data: H
 
 
 @catalog_router.callback_query(StateFilter(None), F.data == "catalog:projects")
-async def cmd_projects(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
+async def cmd_projects(
+    callback: types.CallbackQuery,
+    state: FSMContext,
+    db_session: AsyncSession
+):
 
-    projects: list[Project] = await get_all_projects(db_session)
+    total = await get_projects_count(db_session)
 
-    if not projects:
-        await callback.answer(txt.PROJECTS_EMPTY, show_alert=False)
+    if total == 0:
+        await callback.answer(txt.PROJECTS_EMPTY)
         return
 
     current_index = 0
-    current_project = projects[current_index]
-    
+
+    projects = await get_projects(
+        db_session,
+        offset=current_index,
+        limit=1
+    )
+
+    current_project = projects[0]
+
     text = txt.project_info(current_project)
-    keyboard = get_catalog_projects_keyboard(current_index, len(projects))
-    
+    keyboard = get_catalog_projects_keyboard(current_index, total)
+
     await callback.message.edit_text(
         text=text,
         reply_markup=keyboard,
@@ -132,26 +141,48 @@ async def process_projects_current(callback: types.CallbackQuery):
     await callback.answer()
 
 
-@catalog_router.callback_query(CatalogProjectsPaginationCallback.filter())
-async def process_projects_pagination(callback: types.CallbackQuery, callback_data: CatalogProjectsPaginationCallback, db_session: AsyncSession):
+@catalog_router.callback_query(
+    CatalogProjectsPaginationCallback.filter()
+)
+async def process_projects_pagination(
+    callback: types.CallbackQuery,
+    callback_data: CatalogProjectsPaginationCallback,
+    db_session: AsyncSession
+):
 
-    target_index = callback_data.index
-    projects: list[Project] = await get_all_projects(db_session)
+    total = await get_projects_count(db_session)
 
-    if not projects:
-        await callback.answer(txt.PROJECTS_EMPTY, show_alert=False)
+    if total == 0:
+        await callback.answer(txt.PROJECTS_EMPTY)
         return
 
-    if target_index >= len(projects):
+    target_index = callback_data.index
+
+    if target_index >= total:
         target_index = 0
-        
-    current_project = projects[target_index]
-    
+
+    if target_index < 0:
+        target_index = total - 1
+
+    projects = await get_projects(
+        db_session,
+        offset=target_index,
+        limit=1
+    )
+
+    if not projects:
+        await callback.answer(txt.PROJECTS_EMPTY)
+        return
+
+    current_project = projects[0]
+
     text = txt.project_info(current_project)
-    keyboard = get_catalog_projects_keyboard(target_index, len(projects))
-    
+    keyboard = get_catalog_projects_keyboard(target_index, total)
+
     await callback.message.edit_text(
         text=text,
         reply_markup=keyboard,
         disable_web_page_preview=True
     )
+
+    await callback.answer()

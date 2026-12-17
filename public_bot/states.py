@@ -25,3 +25,10 @@ class ProjectSubmitState(StatesGroup):
 
 class RoleSelectState(StatesGroup):
     waiting_for_select = State()
+
+
+class ChatsFindState(StatesGroup):
+    waiting_for_select_category = State()
+    waiting_for_self_promo_allowed = State()
+    waiting_for_member_count = State()
+    waiting_for_activity = State()

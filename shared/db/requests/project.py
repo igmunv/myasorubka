@@ -181,3 +181,36 @@ async def get_next_waiting_project(session: AsyncSession) -> Optional[Project]:
     )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
+
+
+async def get_projects(
+    session: AsyncSession,
+    offset: int = 0,
+    limit: int = 1
+) -> list[Project]:
+
+    stmt = (
+        select(Project)
+        .where(
+            not_(Project.status.in_([ProjectStatus.FAIL, ProjectStatus.WAIT]))
+        )
+        .order_by(Project.created_at.asc(), Project.id.asc())
+        .offset(offset)
+        .limit(limit)
+    )
+
+    result = await session.scalars(stmt)
+
+    return list(result.all())
+
+
+async def get_projects_count(session: AsyncSession) -> int:
+
+    stmt = (
+        select(func.count(Project.id))
+        .where(
+            not_(Project.status.in_([ProjectStatus.FAIL, ProjectStatus.WAIT]))
+        )
+        )
+
+    return await session.scalar(stmt) or 0

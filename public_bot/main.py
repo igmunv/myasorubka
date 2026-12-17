@@ -7,6 +7,7 @@ from aiogram.client.session.aiohttp import AiohttpSession
 
 from shared.db.conn import async_session_maker
 from database.init_categories import sync_categories as sync_db_cats
+from database.init_chat_categories import sync_chat_categories as sync_db_chat_cats
 
 from handlers.general import general_router
 from handlers.developer.registration import registration_router
@@ -16,6 +17,7 @@ from handlers.fallback import fallback_router
 from handlers.welcome import welcome_router
 from handlers.settings import settings_router
 from handlers.catalog import catalog_router
+from handlers.chats import chats_router
 
 from middlewares.db import DbSessionMiddleware
 from middlewares.welcome import WelcomeUserMiddleware
@@ -33,6 +35,7 @@ async def main():
 
     async with async_session_maker() as session:
         await sync_db_cats(session)
+        await sync_db_chat_cats(session)
     
     storage = RedisStorage.from_url(
         get_redis_url(),
@@ -48,6 +51,7 @@ async def main():
 
     dp.include_router(welcome_router)
     dp.include_router(settings_router)
+    dp.include_router(chats_router)
     dp.include_router(catalog_router)
     dp.include_router(profile_router)
     dp.include_router(registration_router)

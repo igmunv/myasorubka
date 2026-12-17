@@ -6,6 +6,18 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder, InlineKeyboardMarkup, 
 from shared.db.models.user import User, UserRole, UserStatus
 
 
+def get_chats_view_keyboard() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру для выбора режима просмотра чатов"""
+    builder = InlineKeyboardBuilder()
+        
+    builder.button(text="🔍 Найти чат", callback_data="chats:find")
+    builder.button(text="💬 Все чаты", callback_data="chats:all")
+    
+    builder.adjust(1,1)
+    
+    return builder.as_markup()
+
+
 def get_settings_keyboard(user_role: UserRole, is_profile: bool = False) -> InlineKeyboardMarkup:
     """Возвращает клавиатуру настроек на основе роли
     is_profile - откуда пришло событие. от этого зависит будет ли кнопка назад
