@@ -30,6 +30,7 @@ from keyboards.chats import (
     get_chat_categories_keyboard,
     get_chat_member_count_keyboard,
     get_chat_self_promo_keyboard,
+    get_chats_view_keyboard
 )
 
 from shared.db.models.chat import ChatCategory
@@ -41,12 +42,13 @@ from shared.db.requests.chat import (
 )
 
 from shared.keyboards import (
-    get_chats_view_keyboard,
-    get_main_keyboard,
-    send_cancel_keyboard
+    get_main_keyboard
 )
 
 from states import ChatsFindState as Search
+
+from keyboards.chats import RandomChat, get_random_chat_keyboard
+from shared.db.requests.chat import get_random_chat
 
 
 chats_router = Router()
@@ -54,7 +56,7 @@ chats_router = Router()
 
 PROMO = {
     "yes": True,
-    "no": False,
+    "no": None,
     "any": None
 }
 
@@ -443,6 +445,61 @@ async def show_results(
         ),
         disable_web_page_preview=True
     )
+
+
+
+@chats_router.callback_query(
+    StateFilter(None),
+    F.data == "chats:random"
+)
+@chats_router.callback_query(
+    StateFilter(None),
+    RandomChat.filter()
+)
+async def random_chat(
+    callback: CallbackQuery,
+    db_session: AsyncSession,
+    callback_data: RandomChat | None = None,
+):
+    exclude_chat_id = callback_data.chat_id if callback_data else None
+
+    chat = await get_random_chat(
+        session=db_session,
+        exclude_chat_id=exclude_chat_id
+    )
+
+    if chat is None:
+        await callback.answer(
+            txt.RANDOM_CHAT_NO_MORE
+            if exclude_chat_id is not None
+            else txt.RANDOM_CHAT_EMPTY,
+            show_alert=True
+        )
+        return
+
+    await callback.answer()
+
+    members_count = f"{chat.members_count:,}".replace(",", " ")
+
+    text = txt.CHAT_CARD.format(
+        link=escape(chat.link),
+        name=escape(chat.name),
+        members_count=members_count,
+        activity_emoji=ACTIVITY_EMOJIES[chat.activity_level.value],
+        activity=ACTIVITY[chat.activity_level.value],
+        language=escape(chat.language),
+        promo="разрешена" if chat.self_promo_allowed else "запрещена"
+    )
+
+    await callback.message.edit_text(
+        text=text,
+        reply_markup=get_random_chat_keyboard(
+            chat_id=chat.id,
+            chat_link=chat.link
+        ),
+        disable_web_page_preview=True
+    )
+
 
 
 @chats_router.callback_query(

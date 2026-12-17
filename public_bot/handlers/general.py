@@ -7,7 +7,7 @@ from aiogram.filters import StateFilter, Filter
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shared.keyboards import get_main_keyboard_by_user_role
+from shared.keyboards import get_main_keyboard_by_user_role, get_main_keyboard
 
 from shared.db.models.user import User, UserStatus, UserRole
 
@@ -34,6 +34,27 @@ async def cmd_start(message: Message, state: FSMContext, db_session: AsyncSessio
 
     else:
         await message.answer(f"С возвращением, {user.name}!", reply_markup=get_main_keyboard_by_user_role(user))
+
+
+@general_router.message(F.text == "❌ Отмена")
+async def cancel(
+    message: Message,
+    state: FSMContext,
+    user: User
+):
+    current_state = await state.get_state()
+
+    await state.clear()
+
+    if current_state:
+        text = "❌ Действие отменено."
+    else:
+        text = "🏠 Главное меню"
+
+    await message.answer(
+        text,
+        reply_markup=get_main_keyboard(user.role)
+    )
 
 
 @general_router.callback_query(F.data == "noop")

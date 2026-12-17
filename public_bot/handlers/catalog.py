@@ -7,8 +7,7 @@ from aiogram.filters import StateFilter, Filter
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shared.keyboards import get_main_keyboard_by_user_role, get_halloffame_keyboard, get_catalog_keyboard, get_catalog_projects_keyboard
-from shared.keyboards import HallOfFamePaginationCallback, CatalogProjectsPaginationCallback
+from shared.keyboards import HallOfFamePaginationCallback, get_halloffame_keyboard, get_catalog_keyboard
 
 from shared.db.models.user import User, UserStatus, UserRole
 from shared.db.models.battle import BattleWinner

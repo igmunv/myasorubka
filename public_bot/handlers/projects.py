@@ -1,117 +1,135 @@
-from aiogram import Router, F, types
-from aiogram.types import Message
-from aiogram.filters import CommandStart
-from aiogram.fsm.context import FSMContext
-from aiogram.types import Message
-from aiogram.filters import StateFilter, Filter
-
+from aiogram import F, Router
+from aiogram.filters import Filter, StateFilter
+from aiogram.types import CallbackQuery
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shared.keyboards import get_main_keyboard_by_user_role, get_halloffame_keyboard, get_catalog_keyboard, get_catalog_projects_keyboard
-from shared.keyboards import HallOfFamePaginationCallback, CatalogProjectsPaginationCallback
-
-from shared.db.models.user import User, UserStatus, UserRole
-from shared.db.models.battle import BattleWinner
-from shared.db.models.project import Project
-
-from shared.db.requests.battle import get_battle_winners
-from shared.db.requests.project import get_projects_count, get_projects
-
 import texts.projects as txt
+from texts.projects import PROJECTS_EMPTY, project_info
+from keyboards.projects import (
+    ProjectCategoryPage,
+    ProjectPage,
+    get_project_categories_keyboard,
+    get_project_view_keyboard,
+    get_projects_view_keyboard,
+)
+from shared.db.models.user import User, UserRole
+from shared.db.requests.project import (
+    get_all_categories,
+    get_subcategories_by_category,
+    get_catalog_project,
+)
+from keyboards.projects import CatalogProjectsPaginationCallback
+
+from keyboards.projects import RandomProject, get_random_project_keyboard
+from shared.db.requests.project import get_random_project
 
 
 projects_router = Router()
 
 
 class IsAllowedUser(Filter):
-    async def __call__(self, message: Message, user: User) -> bool:
+    async def __call__(self, event: CallbackQuery, user: User) -> bool:
         return user.role != UserRole.NEW
 
 
-projects_router.message.filter(IsAllowedUser())
-projects_router.callback_query.filter(IsAllowedUser())
+projects_router.callback_query.filter(IsAllowedUser(), StateFilter(None))
 
 
-@projects_router.callback_query(StateFilter(None), F.data == "catalog:projects")
-async def cmd_projects(
-    callback: types.CallbackQuery,
-    state: FSMContext,
-    db_session: AsyncSession
-):
+@projects_router.callback_query(F.data == "catalog:projects")
+async def cmd_projects(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.edit_text(txt.SELECT_PROJECTS_VIEW, reply_markup=get_projects_view_keyboard())
 
-    total = await get_projects_count(db_session)
 
-    if total == 0:
-        await callback.answer(txt.PROJECTS_EMPTY)
+@projects_router.callback_query(F.data.in_({"projects:current", "noop"}))
+async def current(callback: CallbackQuery):
+    await callback.answer()
+
+
+@projects_router.callback_query(F.data == "projects:find")
+@projects_router.callback_query(ProjectCategoryPage.filter())
+async def choose(callback: CallbackQuery, db_session: AsyncSession,
+                 callback_data: ProjectCategoryPage | None = None):
+    choice = callback_data or ProjectCategoryPage()
+    category = choice.category
+    if category:
+        items = await get_subcategories_by_category(db_session, category)
+        title = txt.FIND_PROJECT_SELECT_SUBCATEGORY
+    else:
+        items = await get_all_categories(db_session)
+        title = txt.FIND_PROJECT_SELECT_CATEGORY
+    if not items and not category:
+        await callback.answer(txt.PROJECT_CATEGORIES_EMPTY)
         return
 
-    current_index = 0
-
-    projects = await get_projects(
-        db_session,
-        offset=current_index,
-        limit=1
-    )
-
-    current_project = projects[0]
-
-    text = txt.project_info(current_project)
-    keyboard = get_catalog_projects_keyboard(current_index, total)
-
-    await callback.message.edit_text(
-        text=text,
-        reply_markup=keyboard,
-        disable_web_page_preview=True
-    )
-
-
-@projects_router.callback_query(F.data == "projects:current")
-async def process_projects_current(callback: types.CallbackQuery):
+    keyboard = get_project_categories_keyboard(items, category=category, page=choice.page)
     await callback.answer()
+    await callback.message.edit_text(title, reply_markup=keyboard)
+
+
+@projects_router.callback_query(F.data == "projects:all")
+@projects_router.callback_query(ProjectPage.filter())
+@projects_router.callback_query(CatalogProjectsPaginationCallback.filter())
+async def browse(callback: CallbackQuery, db_session: AsyncSession,
+                 callback_data: ProjectPage | CatalogProjectsPaginationCallback | None = None):
+    if isinstance(callback_data, CatalogProjectsPaginationCallback):
+        page = ProjectPage(index=callback_data.index)
+    else:
+        page = callback_data or ProjectPage()
+    project, index, total = await get_catalog_project(
+        session=db_session,
+        index=page.index,
+        category_id=page.category or None,
+        sub_category_id=page.sub or None,
+    )
+    if project is None:
+        notice = txt.PROJECTS_NOT_FOUND if page.category else PROJECTS_EMPTY
+        await callback.answer(notice, show_alert=True)
+        return
+    await callback.answer()
+    await callback.message.edit_text(
+        text=project_info(project),
+        reply_markup=get_project_view_keyboard(page, index, total, project_url=project.link),
+        disable_web_page_preview=True,
+    )
 
 
 @projects_router.callback_query(
-    CatalogProjectsPaginationCallback.filter()
+    StateFilter(None),
+    F.data == "projects:random"
 )
-async def process_projects_pagination(
-    callback: types.CallbackQuery,
-    callback_data: CatalogProjectsPaginationCallback,
-    db_session: AsyncSession
+@projects_router.callback_query(
+    StateFilter(None),
+    RandomProject.filter()
+)
+async def random_project(
+    callback: CallbackQuery,
+    db_session: AsyncSession,
+    callback_data: RandomProject | None = None,
 ):
+    exclude_project_id = callback_data.project_id if callback_data else None
 
-    total = await get_projects_count(db_session)
-
-    if total == 0:
-        await callback.answer(txt.PROJECTS_EMPTY)
-        return
-
-    target_index = callback_data.index
-
-    if target_index >= total:
-        target_index = 0
-
-    if target_index < 0:
-        target_index = total - 1
-
-    projects = await get_projects(
-        db_session,
-        offset=target_index,
-        limit=1
+    project = await get_random_project(
+        session=db_session,
+        exclude_project_id=exclude_project_id
     )
 
-    if not projects:
-        await callback.answer(txt.PROJECTS_EMPTY)
+    if project is None:
+        await callback.answer(
+            txt.RANDOM_PROJECT_NO_MORE
+            if exclude_project_id is not None
+            else txt.RANDOM_PROJECT_EMPTY,
+            show_alert=True
+        )
         return
-
-    current_project = projects[0]
-
-    text = txt.project_info(current_project)
-    keyboard = get_catalog_projects_keyboard(target_index, total)
-
-    await callback.message.edit_text(
-        text=text,
-        reply_markup=keyboard,
-        disable_web_page_preview=True
-    )
 
     await callback.answer()
+
+    await callback.message.edit_text(
+        text=txt.project_info(project),
+        reply_markup=get_random_project_keyboard(
+            project_id=project.id,
+            project_link=project.link
+        ),
+        disable_web_page_preview=True
+    )

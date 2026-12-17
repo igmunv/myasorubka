@@ -7,6 +7,49 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder, InlineKeyboardMarkup, 
 from shared.db.models.chat import ChatCategory, ActivityLevels
 
 
+def get_chats_view_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+
+    builder.button(text="🔍 Найти чат", callback_data="chats:find")
+    builder.button(text="💬 Все чаты", callback_data="chats:all")
+    builder.button(text="🎲 Великий рандом", callback_data="chats:random")
+    builder.button(text="🗂️ Назад в каталог", callback_data="back_to_catalog")
+
+    builder.adjust(1)
+
+    return builder.as_markup()
+
+
+class RandomChat(CallbackData, prefix="random_chat"):
+    chat_id: int
+
+
+def get_random_chat_keyboard(
+    chat_id: int,
+    chat_link: str,
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+
+    builder.button(
+        text="🔗 Перейти в чат",
+        url=chat_link
+    )
+
+    builder.button(
+        text="🎲 Крутить ещё",
+        callback_data=RandomChat(chat_id=chat_id).pack()
+    )
+
+    builder.button(
+        text="💬 В меню чатов",
+        callback_data="catalog:chats"
+    )
+
+    builder.adjust(1)
+
+    return builder.as_markup()
+
+
 def add_cancel_button(builder: InlineKeyboardBuilder):
     builder.row(
         InlineKeyboardButton(
@@ -59,7 +102,7 @@ def get_chat_categories_keyboard(
     if page > 0:
         nav_buttons.append(
             InlineKeyboardButton(
-                text="⬅️ Назад",
+                text="◀️",
                 callback_data=ChatCategoryPagination(page=page - 1).pack()
             )
         )
@@ -78,7 +121,7 @@ def get_chat_categories_keyboard(
     if page < total_pages - 1:
         nav_buttons.append(
             InlineKeyboardButton(
-                text="Вперед ➡️",
+                text="▶️",
                 callback_data=ChatCategoryPagination(page=page + 1).pack()
             )
         )
@@ -99,9 +142,8 @@ def get_chat_self_promo_keyboard() -> InlineKeyboardMarkup:
 
     builder.button(text="✅ Да", callback_data="chats:find:promo:yes")
     builder.button(text="❌ Нет", callback_data="chats:find:promo:no")
-    builder.button(text="🤷 Неважно", callback_data="chats:find:promo:any")
 
-    builder.adjust(2,1)
+    builder.adjust(2)
 
     add_cancel_button(builder)
 
@@ -177,6 +219,8 @@ def get_catalog_chats_keyboard(
     """Генерирует клавиатуру для просмотра чатов в каталоге."""
     builder = InlineKeyboardBuilder()
 
+    can_navigate = total_count > 1
+
     prev_index = (current_index - 1) % total_count
     next_index = (current_index + 1) % total_count
 
@@ -189,20 +233,20 @@ def get_catalog_chats_keyboard(
 
     builder.row(
         InlineKeyboardButton(
-            text="◀️",
+            text="◀️" if can_navigate else "⛔️",
             callback_data=page.model_copy(
                 update={"page": prev_index}
-            ).pack() if total_count > 1 else "chats:current",
+            ).pack() if can_navigate else "chats:current",
         ),
         InlineKeyboardButton(
-            text=f"{current_index + 1} / {total_count}",
+            text=f"{current_index + 1}/{total_count}",
             callback_data="chats:current"
         ),
         InlineKeyboardButton(
-            text="▶️",
+            text="▶️" if can_navigate else "⛔️",
             callback_data=page.model_copy(
                 update={"page": next_index}
-            ).pack() if total_count > 1 else "chats:current",
+            ).pack() if can_navigate else "chats:current",
         ),
     )
 

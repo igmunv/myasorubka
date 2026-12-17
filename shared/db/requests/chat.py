@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 
 from shared.db.models.chat import Chat, ChatCategory, ActivityLevels
 
@@ -135,3 +135,19 @@ async def find_chats(
     result = await session.scalars(query)
 
     return list(result.all())
+
+
+async def get_random_chat(
+    session: AsyncSession,
+    exclude_chat_id: int | None = None,
+) -> Chat | None:
+    """Возвращает случайный чат, исключая предыдущий."""
+
+    stmt = select(Chat)
+
+    if exclude_chat_id is not None:
+        stmt = stmt.where(Chat.id != exclude_chat_id)
+
+    stmt = stmt.order_by(func.random()).limit(1)
+
+    return await session.scalar(stmt)

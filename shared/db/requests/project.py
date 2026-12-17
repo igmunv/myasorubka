@@ -214,3 +214,80 @@ async def get_projects_count(session: AsyncSession) -> int:
         )
 
     return await session.scalar(stmt) or 0
+
+
+async def get_catalog_project(
+    session: AsyncSession,
+    index: int = 0,
+    category_id: int | None = None,
+    sub_category_id: int | None = None,
+) -> tuple[Project | None, int, int]:
+    """Возвращает проект, текущий индекс и количество проектов."""
+
+    filters = [
+        Project.status.in_([
+            ProjectStatus.READY,
+            ProjectStatus.ON_BATTLE,
+            ProjectStatus.POST_BATTLE,
+        ])
+    ]
+
+    if category_id is not None:
+        filters.append(Project.category_id == category_id)
+
+    if sub_category_id is not None:
+        filters.append(Project.sub_category_id == sub_category_id)
+
+    total = await session.scalar(
+        select(func.count(Project.id)).where(*filters)
+    ) or 0
+
+    if not total:
+        return None, 0, 0
+
+    index = max(0, min(index, total - 1))
+
+    stmt = (
+        select(Project)
+        .options(
+            joinedload(Project.category),
+            joinedload(Project.sub_category),
+            joinedload(Project.user),
+        )
+        .where(*filters)
+        .order_by(Project.created_at.desc(), Project.id.asc())
+        .offset(index)
+        .limit(1)
+    )
+
+    return await session.scalar(stmt), index, total
+
+
+async def get_random_project(
+    session: AsyncSession,
+    exclude_project_id: int | None = None,
+) -> Project | None:
+    """Возвращает случайный проект, прошедший модерацию."""
+
+    stmt = (
+        select(Project)
+        .options(
+            joinedload(Project.category),
+            joinedload(Project.sub_category),
+            joinedload(Project.user),
+        )
+        .where(
+            Project.status.in_([
+                ProjectStatus.READY,
+                ProjectStatus.ON_BATTLE,
+                ProjectStatus.POST_BATTLE,
+            ])
+        )
+    )
+
+    if exclude_project_id is not None:
+        stmt = stmt.where(Project.id != exclude_project_id)
+
+    stmt = stmt.order_by(func.random()).limit(1)
+
+    return await session.scalar(stmt)

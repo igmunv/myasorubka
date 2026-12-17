@@ -6,30 +6,6 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder, InlineKeyboardMarkup, 
 from shared.db.models.user import User, UserRole, UserStatus
 
 
-def get_chats_view_keyboard() -> InlineKeyboardMarkup:
-    """Возвращает клавиатуру для выбора режима просмотра чатов"""
-    builder = InlineKeyboardBuilder()
-
-    builder.button(
-        text="🔍 Найти чат",
-        callback_data="chats:find"
-    )
-
-    builder.button(
-        text="💬 Все чаты",
-        callback_data="chats:all"
-    )
-
-    builder.button(
-        text="🗂️ Назад в каталог",
-        callback_data="back_to_catalog"
-    )
-
-    builder.adjust(1)
-
-    return builder.as_markup()
-
-
 def get_settings_keyboard(user_role: UserRole, is_profile: bool = False) -> InlineKeyboardMarkup:
     """Возвращает клавиатуру настроек на основе роли
     is_profile - откуда пришло событие. от этого зависит будет ли кнопка назад
@@ -229,48 +205,6 @@ def get_edit_profile_keyboard() -> InlineKeyboardMarkup:
     builder.button(text="✏️ Изменить", callback_data="profile_edit")
 
     return builder.as_markup()
-
-
-# Класс для пагинации проектов
-
-class CatalogProjectsPaginationCallback(CallbackData, prefix="cat_proj_page"):
-    index: int  # Индекс проекта в списке (0, 1, 2...)
-
-
-def get_catalog_projects_keyboard(
-    current_index: int,
-    total_count: int,
-) -> InlineKeyboardMarkup:
-    """Генерирует сетку клавиатуры для просмотра проектов в каталоге."""
-    builder = InlineKeyboardBuilder()
-
-    prev_index = current_index - 1 if current_index > 0 else total_count - 1
-    next_index = current_index + 1 if current_index < total_count - 1 else 0
-
-    builder.row(
-        InlineKeyboardButton(
-            text="◀️",
-            callback_data=CatalogProjectsPaginationCallback(index=prev_index).pack(),
-        ),
-        InlineKeyboardButton(
-            text=f"{current_index + 1} / {total_count}",
-            callback_data="projects:current"
-        ),
-        InlineKeyboardButton(
-            text="▶️",
-            callback_data=CatalogProjectsPaginationCallback(index=next_index).pack(),
-        ),
-    )
-
-    builder.row(
-        InlineKeyboardButton(
-            text="🗂️ Назад в каталог",
-            callback_data="back_to_catalog",
-        )
-    )
-
-    return builder.as_markup()
-
 
 # Класс для пагинации проектов
 

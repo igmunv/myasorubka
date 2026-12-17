@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import timedelta
 
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.redis import RedisStorage, DefaultKeyBuilder
@@ -41,7 +42,9 @@ async def main():
     
     storage = RedisStorage.from_url(
         get_redis_url(),
-        key_builder=DefaultKeyBuilder(with_bot_id=True)
+        key_builder=DefaultKeyBuilder(with_bot_id=True),
+        state_ttl=timedelta(days=1),
+        data_ttl=timedelta(days=1)
     )
 
     bot = create_bot(config.public_bot_token, proxy_url=config.proxy_url)
@@ -61,8 +64,10 @@ async def main():
     dp.include_router(settings_router)
     dp.include_router(catalog_router)
     dp.include_router(profile_router)
+    
     dp.include_router(registration_router)
     dp.include_router(project_submit_router)
+
     dp.include_router(general_router)
     dp.include_router(fallback_router)
     

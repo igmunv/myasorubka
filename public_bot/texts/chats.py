@@ -8,7 +8,8 @@ FIND_CHAT_SELECT_CATEGORY = (
 )
 
 FIND_CHAT_SELF_PROMO_ALLOWED = (
-    "ты хочешь скинуть туда себя и свой проект?"
+    "📢 Планируешь рассказать о своём проекте в чате?\n\n"
+    "Если да, покажу только те чаты, где разрешён самопиар."
 )
 
 FIND_CHAT_MEMBER_COUNT = (
@@ -32,3 +33,7 @@ CHAT_CARD = (
     "🌐 <b>Язык:</b> {language}\n"
     "📢 <b>Самореклама:</b> {promo}"
 )
+
+RANDOM_CHAT_EMPTY = "😔 В каталоге пока нет чатов."
+
+RANDOM_CHAT_NO_MORE = "😅 Других чатов пока нет."
