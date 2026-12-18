@@ -1,3 +1,5 @@
+import texts.common as common
+
 from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
@@ -33,7 +35,7 @@ profile_router.message.filter(IsAllowedUser())
 profile_router.callback_query.filter(IsAllowedUser())
 
 
-@profile_router.message(StateFilter(None), F.text == "👤 Профиль")
+@profile_router.message(StateFilter(None), F.text == common.BTN_PROFILE)
 async def cmd_profile(message: Message, state: FSMContext, db_session: AsyncSession, user: User):
     await message.answer(
         await txt.get_profile_main_text(user, db_session),
@@ -47,16 +49,14 @@ async def process_butt_profile_edit(callback: types.CallbackQuery, state: FSMCon
 
     if user.status == UserStatus.NEW:
         await callback.message.answer(
-            "⚠️ <b>Сначала нужно зарегистрироваться!</b>",
+            txt.REGISTER_FIRST,
             parse_mode="HTML",
             reply_markup=get_registration_button()
         )
 
     elif user.status == UserStatus.WAIT:
         await callback.message.answer(
-            "⏳ <b>Профиль ещё на модерации!</b>\n\n"
-            "Дождись решения модератора. Пока проверка не завершена, "
-            "редактировать профиль нельзя.",
+            txt.PENDING,
             parse_mode="HTML"
         )
 
@@ -69,10 +69,7 @@ async def process_butt_profile_edit(callback: types.CallbackQuery, state: FSMCon
         await send_cancel_keyboard(callback.message)
         
         await callback.message.answer(
-            "✏️ <b>Давай обновим твой профиль!</b>\n\n"
-            "Если твой проект победит, именно эта информация появится "
-            "в посте о победителе на канале.\n\n"
-            "🔥 Сделай так, чтобы аудитории было интересно узнать тебя!",
+            txt.EDIT_INTRO,
             parse_mode="HTML",
             reply_markup=get_go_keyboard()
         )
@@ -83,33 +80,37 @@ async def process_butt_profile_edit(callback: types.CallbackQuery, state: FSMCon
 
 async def format_project_text(project: Project, db_session, total_count, current_index) -> str:
 
-    header = f"📂 <b>Проект {current_index + 1} из {total_count}</b>\n\n"
+    header = txt.PROJECT_HEADER.format(current=current_index + 1, total=total_count)
 
-    if project.status == ProjectStatus.WAIT: status = "на модерации 🕘"
-    elif project.status == ProjectStatus.FAIL: status = "модерация не пройдена ❌"
-    elif project.status == ProjectStatus.READY: status = "проверено ✅"
-    elif project.status == ProjectStatus.ON_BATTLE: status = "на батле 🥩"
-    elif project.status == ProjectStatus.POST_BATTLE: status = "после батла 🏖"
+    if project.status == ProjectStatus.WAIT: status = txt.STATUS_WAIT
+    elif project.status == ProjectStatus.FAIL: status = txt.STATUS_FAIL
+    elif project.status == ProjectStatus.READY: status = txt.STATUS_READY
+    elif project.status == ProjectStatus.ON_BATTLE: status = txt.STATUS_ON_BATTLE
+    elif project.status == ProjectStatus.POST_BATTLE: status = txt.STATUS_POST_BATTLE
 
     category = await db_session.get(Category, project.category_id)
-    category_name = category.name if category else "Не указана"
+    category_name = category.name if category else txt.UNKNOWN_CATEGORY
 
     sub_category = await db_session.get(SubCategory, project.sub_category_id)
-    sub_category_name = sub_category.name if sub_category else "Не указана"
+    sub_category_name = sub_category.name if sub_category else txt.UNKNOWN_CATEGORY
 
     TEXT = (
-        f'🔢 <b><a href="{html.escape(project.link)}">{html.escape(project.name)} — {html.escape(project.subtitle)}</a></b>\n'
-        f"<b>👉 Суть: </b>{html.escape(project.summ)}\n"
-        f"<b>🔥 Почему круто: </b>{html.escape(project.uniq)}\n\n"
-        f"<b>📁 Категория: </b>{html.escape(category_name)}\n"
-        f"<b>🏷️ Подкатегория: </b>{html.escape(sub_category_name)}\n\n"
-        f"<b>Статус: </b><i>{html.escape(status)}</i>\n"
+        txt.PROJECT_CARD.format(
+            link=html.escape(project.link),
+            name=html.escape(project.name),
+            subtitle=html.escape(project.subtitle),
+            summ=html.escape(project.summ),
+            uniq=html.escape(project.uniq),
+            category_name=html.escape(category_name),
+            sub_category_name=html.escape(sub_category_name),
+            status=html.escape(status),
+        )
     )
 
     if project.status == ProjectStatus.FAIL:
         record = await db_session.get(ProjectsModeration, project.id)
-        reason_text = record.reason if record else "Причина не указана"
-        TEXT += f"<b>Причина:\n</b><blockquote>{html.escape(reason_text)}</blockquote>"
+        reason_text = record.reason if record else txt.NO_REASON
+        TEXT += txt.REJECTION_REASON.format(reason_text=html.escape(reason_text))
 
     return header + TEXT
 
@@ -121,9 +122,7 @@ async def process_butt_my_projects(callback: types.CallbackQuery, state: FSMCont
 
     if not projects:
         await callback.message.edit_text(
-            "📂 <b>У тебя пока нет добавленных проектов</b>\n\n"
-            "Отправь проект на Мясорубку — "
-            "и он появится здесь!",
+            txt.NO_PROJECTS,
             parse_mode="HTML"
         )
         await callback.answer()
@@ -157,7 +156,7 @@ async def process_pagination(callback: types.CallbackQuery, callback_data: Proje
     projects = await get_user_projects(db_session, user_id) # Твоя функция выборки
     
     if not projects:
-        await callback.answer("У тебя больше нет проектов", show_alert=True)
+        await callback.answer(txt.NO_MORE_PROJECTS, show_alert=True)
         await callback.message.delete()
         return
 

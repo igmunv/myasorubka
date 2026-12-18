@@ -1,3 +1,6 @@
+import texts.common as common
+import texts.project_submit as txt
+
 from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
@@ -53,7 +56,7 @@ MIN_PROJ_UNIQ_SIZE = 20
 ITEMS_PER_PAGE = 4
 
 
-@project_submit_router.message(ProjectSubmitState(), F.text == "❌ Отмена")
+@project_submit_router.message(ProjectSubmitState(), F.text == common.BTN_CANCEL)
 async def cmd_cancel(message: Message, state: FSMContext, user: User):
 
     user_data = await state.get_data()
@@ -62,22 +65,20 @@ async def cmd_cancel(message: Message, state: FSMContext, user: User):
 
     if submit_type == "new":
         await message.answer(
-            "🙅‍♂️ <b>Отправка проекта отменена</b>\n\n"
-            "Ты можешь вернуться к отправке проекта в любое время.",
+            txt.CANCEL_SUBMISSION,
             parse_mode="HTML",
             reply_markup=get_main_keyboard_by_user_role(user)
         )
     elif submit_type == "fix":
         await message.answer(
-            "🙅‍♂️ <b>Редактирование проекта отменено</b>\n\n"
-            "Твой проект остался без изменений. Все прежние данные остались без изменений.",
+            txt.CANCEL_EDIT,
             parse_mode="HTML",
             reply_markup=get_main_keyboard_by_user_role(user)
         )
         
 
 
-@project_submit_router.message(StateFilter(None), F.text == "🚀 Отправить проект")
+@project_submit_router.message(StateFilter(None), F.text == common.BTN_SUBMIT_PROJECT)
 async def cmd_send_project(message: Message, state: FSMContext, db_session: AsyncSession, user: User):
     
     if user.status == UserStatus.READY:
@@ -87,12 +88,7 @@ async def cmd_send_project(message: Message, state: FSMContext, db_session: Asyn
         if user_project_count >= 3:
                 
             await message.answer(
-                "⛔️ <b>Все 3 слота сейчас заняты!</b>\n\n"
-                "Но это не значит, что ты больше не можешь отправлять проекты.\n\n"
-                "✏️ Ты можешь редактировать любой свой проект.\n"
-                "🔄 Можешь заменить существующий проект на другой.\n"
-                "🏁 После участия проекта в батле его слот освободится для нового.\n\n"
-                "Загляни в раздел «Мои проекты» и выбери, что хочешь изменить!",
+                txt.SLOTS_FULL,
                 parse_mode="HTML",
                 reply_markup=get_my_projects_button()
             )
@@ -103,27 +99,13 @@ async def cmd_send_project(message: Message, state: FSMContext, db_session: Asyn
             await state.update_data(submit_type="new")
 
             await message.answer(
-                "🔥 <b>Отлично! Давай оформлять проект на Мясорубку!</b>\n\n"
-                "У тебя может быть до <b>3 проектов одновременно</b>. "
-                "Но это не лимит на всё время — участвовать в батлах можно сколько угодно раз!\n\n"
-                "📝 Ты можешь редактировать свои проекты и заменять их другими.\n"
-                "🔄 Если проект не прошёл модерацию, его можно исправить и отправить на повторную проверку. "
-                "Новый слот для этого не нужен!\n"
-                "🏁 После участия проекта в батле его слот освобождается — можешь добавить следующий проект.\n\n"
-                f"📦 <b>Свободно слотов: {3 - user_project_count} из 3.</b>",
+                txt.INTRO.format(slots=3 - user_project_count),
                 parse_mode="HTML",
                 reply_markup=get_cancel_keyboard()
             )
 
             await message.answer(
-                "❗️ <b>Обрати внимание!</b>\n\n"
-                "Информация о проекте появится в общем посте на канале, "
-                "поэтому заполняй всё внимательно и понятно — "
-                "так аудитории будет проще оценить твой проект и проголосовать за него.\n\n"
-                "🎬 <b>Дополнительная возможность:</b> лучшие и самые интересные "
-                "проекты могут попасть в видео на YouTube-канале "
-                "<b><a href='https://www.youtube.com/@frac_chan'>frac_chan</a></b> "
-                "даже если не выиграют в батле!",
+                txt.NOTICE,
                 parse_mode="HTML",
                 reply_markup=get_go_keyboard(),
                 disable_web_page_preview=True
@@ -131,24 +113,14 @@ async def cmd_send_project(message: Message, state: FSMContext, db_session: Asyn
 
     elif user.status == UserStatus.WAIT:
         await message.answer(
-            "🕘 <b>Твой профиль ещё на модерации!</b>\n\n"
-            "Пока модераторы не проверят и не одобрят твою регистрацию, "
-            "отправлять проекты на Мясорубку нельзя.\n\n"
-            "⏳ Дождись решения — я сообщу тебе о результате. "
-            "Как только профиль одобрят, ты сможешь отправить свой проект на батл! 🥊",
+            txt.PROFILE_PENDING,
             parse_mode="HTML"
         )
 
     elif user.status == UserStatus.FAIL:
 
         await message.answer(
-            "🔒 <b>Сначала нужно зарегистрироваться!</b>\n\n"
-            "Чтобы отправлять проекты на Мясорубку, необходимо пройти регистрацию "
-            "и получить одобрение модератора.\n\n"
-            "Твой профиль пока не прошёл модерацию. "
-            "Исправь его с учётом замечаний и отправь на повторную проверку.\n\n"
-            "🚀 Как только профиль одобрят, ты сможешь отправлять свои проекты на батлы!\n\n"
-            "👇 Давай попробуем пройти регистрацию ещё раз",
+            txt.REGISTRATION_REQUIRED,
             parse_mode="HTML",
             reply_markup=get_registration_button()
         )
@@ -156,9 +128,7 @@ async def cmd_send_project(message: Message, state: FSMContext, db_session: Asyn
     else:
         
         await message.answer(
-            "✋ <b>Чтобы отправлять проекты, сначала нужно создать профиль автора.</b>\n\n"
-            "Регистрация займёт пару минут. После одобрения профиля "
-            "сможешь участвовать в батлах Мясорубки! 🚀",
+            txt.CREATE_PROFILE,
             parse_mode="HTML",
             reply_markup=get_registration_button()
         )
@@ -174,7 +144,7 @@ async def process_go(callback: types.CallbackQuery, state: FSMContext, db_sessio
         categories=categories, page=0, items_per_page=ITEMS_PER_PAGE
     )
     
-    await callback.message.answer("1️⃣ <b>Выбери категорию:</b>", reply_markup=keyboard, parse_mode="HTML")
+    await callback.message.answer(txt.ASK_CATEGORY, reply_markup=keyboard, parse_mode="HTML")
     await callback.answer()
 
 
@@ -233,9 +203,7 @@ async def process_no_category(callback: types.CallbackQuery, state: FSMContext, 
 
     await callback.message.delete()
     await callback.message.answer(
-        "🤔 <b>Не нашёл подходящую категорию?</b>\n\n"
-        "Напиши @igmunv и предложи категорию для своего проекта. "
-        "Мы рассмотрим возможность её добавления.",
+        txt.CATEGORY_MISSING,
         parse_mode="HTML",
         reply_markup=get_main_keyboard_by_user_role(user)
     )
@@ -253,7 +221,7 @@ async def process_category_select(
     await state.update_data(category_id=category_id, category_name=category.name)
     await state.set_state(ProjectSubmitState.waiting_for_category_confirm)
 
-    await callback.message.edit_text(f'🤔 <b>Выбрана категория "{category.name}"</b>:\n\n{category.desc}\n\n<b>Всё верно?</b>', 
+    await callback.message.edit_text(txt.CONFIRM_CATEGORY.format(name=category.name, desc=category.desc), 
                          reply_markup=get_yes_no_keyboard(), parse_mode="HTML")
     await callback.answer()
 
@@ -265,7 +233,7 @@ async def process_yes_category_confirm(callback: types.CallbackQuery, state: FSM
     category_name = user_data['category_name']
     category_id = user_data['category_id']
 
-    await callback.message.edit_text(f'✅ <b>Выбрана категория "{category_name}"</b>', 
+    await callback.message.edit_text(txt.CATEGORY_SELECTED.format(category_name=category_name), 
                                     parse_mode="HTML")
     await callback.answer()
 
@@ -277,7 +245,7 @@ async def process_yes_category_confirm(callback: types.CallbackQuery, state: FSM
         categories=subcategories, page=0, items_per_page=ITEMS_PER_PAGE, is_subcat=True
     )
     
-    await callback.message.answer("2️⃣ <b>Выбери подкатегорию:</b>", reply_markup=keyboard, parse_mode="HTML")
+    await callback.message.answer(txt.ASK_SUBCATEGORY, reply_markup=keyboard, parse_mode="HTML")
 
 
 @project_submit_router.callback_query(ProjectSubmitState.waiting_for_category_confirm, F.data == "confirm_no")
@@ -291,7 +259,7 @@ async def process_no_category_confirm(callback: types.CallbackQuery, state: FSMC
         categories=categories, page=0, items_per_page=ITEMS_PER_PAGE
     )
             
-    await callback.message.edit_text("🔁 <b>Выбери категорию еще раз:</b>", reply_markup=keyboard, parse_mode="HTML")
+    await callback.message.edit_text(txt.RETRY_CATEGORY, reply_markup=keyboard, parse_mode="HTML")
     await callback.answer()
 
 
@@ -305,7 +273,7 @@ async def process_sub_category_select(
     await state.update_data(sub_category_id=sub_category_id, sub_category_name=sub_category.name)
     await state.set_state(ProjectSubmitState.waiting_for_sub_category_confirm)
 
-    await callback.message.edit_text(f'🤔 <b>Выбрана подкатегория "{sub_category.name}"</b>:\n\n{sub_category.desc}\n\n<b>Всё верно?</b>', 
+    await callback.message.edit_text(txt.CONFIRM_SUBCATEGORY.format(name=sub_category.name, desc=sub_category.desc), 
                          reply_markup=get_yes_no_keyboard(), parse_mode="HTML")
     await callback.answer()
 
@@ -316,14 +284,14 @@ async def process_yes_sub_category_confirm(callback: types.CallbackQuery, state:
     user_data = await state.get_data()
     sub_category_name = user_data['sub_category_name']
 
-    await callback.message.edit_text(f'✅ <b>Выбрана подкатегория "{sub_category_name}"</b>', 
+    await callback.message.edit_text(txt.SUBCATEGORY_SELECTED.format(sub_category_name=sub_category_name), 
                                     parse_mode="HTML")
     await callback.answer()
 
     await state.set_state(ProjectSubmitState.waiting_for_name)
 
     await callback.message.answer(
-        "3️⃣ <b>Как называется твой проект?</b>",
+        txt.ASK_NAME,
         parse_mode="HTML",
         reply_markup=get_cancel_keyboard()
     )
@@ -343,7 +311,7 @@ async def process_no_sub_category_confirm(callback: types.CallbackQuery, state: 
         categories=subcategories, page=0, items_per_page=ITEMS_PER_PAGE, is_subcat=True
     )
             
-    await callback.message.edit_text("🔁 <b>Выбери подкатегорию еще раз:</b>", reply_markup=keyboard, parse_mode="HTML")
+    await callback.message.edit_text(txt.RETRY_SUBCATEGORY, reply_markup=keyboard, parse_mode="HTML")
     await callback.answer()
     
 
@@ -353,7 +321,7 @@ async def process_no_sub_category_confirm(callback: types.CallbackQuery, state: 
 async def process_name(message: Message, state: FSMContext):
 
     if not message.text:
-        await message.answer("❗️ <b>Не увидел название</b>\n\nПопробуй ввести ещё раз",
+        await message.answer(txt.MISSING_NAME,
                             parse_mode="HTML")
         return
     
@@ -362,13 +330,13 @@ async def process_name(message: Message, state: FSMContext):
 
     if error_reason:
         await message.answer(
-            f"❗️ <b>Не могу принять ответ:</b> {error_reason}\n\nПопробуй ещё раз",
+            common.INVALID_ANSWER.format(error_reason=error_reason),
             parse_mode="HTML")
         return
 
     await state.update_data(name=clean_text)
     await state.set_state(ProjectSubmitState.waiting_for_link)
-    await message.answer("4️⃣ <b>Ссылка на проект (репозиторий, сайт):</b>",
+    await message.answer(txt.ASK_LINK,
                         parse_mode="HTML")
 
 
@@ -376,7 +344,7 @@ async def process_name(message: Message, state: FSMContext):
 async def process_link(message: Message, state: FSMContext):
     if not message.text:
         await message.answer(
-            "❗️ <b>Не увидел ссылку</b>\n\nПопробуй отправить ещё раз:",
+            txt.MISSING_LINK,
             parse_mode="HTML",
         )
         return
@@ -386,8 +354,7 @@ async def process_link(message: Message, state: FSMContext):
 
     if error_reason:
         await message.answer(
-            f"❗️ <b>Не могу принять ответ:</b> {error_reason}\n\n"
-            "Попробуй ещё раз",
+            common.INVALID_ANSWER.format(error_reason=error_reason),
             parse_mode="HTML",
         )
         return
@@ -395,7 +362,7 @@ async def process_link(message: Message, state: FSMContext):
     await state.update_data(link=normalized_url)
     await state.set_state(ProjectSubmitState.waiting_for_subtitle)
     await message.answer(
-        '5️⃣ <b>Подзаголовок (пример: "монолитное ядро", "мессенджер с ИИ"):</b>',
+        txt.ASK_SUBTITLE,
         parse_mode="HTML",
     )
 
@@ -405,7 +372,7 @@ async def process_subtitle(message: Message, state: FSMContext):
 
     if not message.text:
         await message.answer(
-            "❗️ <b>Не увидел подзаголовок</b>\n\nПопробуй ввести ещё раз:",
+            txt.MISSING_SUBTITLE,
             parse_mode="HTML")
         return
 
@@ -414,13 +381,13 @@ async def process_subtitle(message: Message, state: FSMContext):
 
     if error_reason:
         await message.answer(
-            f"❗️ <b>Не могу принять ответ:</b> {error_reason}\n\nПопробуй ещё раз",
+            common.INVALID_ANSWER.format(error_reason=error_reason),
             parse_mode="HTML")
         return
     
     await state.update_data(subtitle=clean_text)
     await state.set_state(ProjectSubmitState.waiting_for_summary)
-    await message.answer("6️⃣ <b>В чем суть проекта:</b>",
+    await message.answer(txt.ASK_SUMMARY,
                             parse_mode="HTML")
 
 
@@ -429,7 +396,7 @@ async def process_summary(message: Message, state: FSMContext, db_session: Async
 
     if not message.text:
         await message.answer(
-            "❗️ <b>Не увидел текст</b>\n\nПопробуй ввести ещё раз:",
+            txt.MISSING_TEXT,
             parse_mode="HTML")
         return
 
@@ -438,13 +405,13 @@ async def process_summary(message: Message, state: FSMContext, db_session: Async
 
     if error_reason:
         await message.answer(
-            f"❗️ <b>Не могу принять ответ:</b> {error_reason}\n\nПопробуй ещё раз",
+            common.INVALID_ANSWER.format(error_reason=error_reason),
             parse_mode="HTML")
         return
 
     await state.update_data(summ=clean_text)
     await state.set_state(ProjectSubmitState.waiting_for_uniq)
-    await message.answer("7️⃣ <b>Почему проект крут или уникален:</b>",
+    await message.answer(txt.ASK_UNIQUENESS,
                 parse_mode="HTML")
 
 
@@ -453,7 +420,7 @@ async def process_uniq(message: Message, state: FSMContext, db_session: AsyncSes
 
     if not message.text:
         await message.answer(
-            "❗️ <b>Не увидел текст</b>\n\nПопробуй ввести ещё раз:",
+            txt.MISSING_TEXT,
             parse_mode="HTML")
         return
 
@@ -462,7 +429,7 @@ async def process_uniq(message: Message, state: FSMContext, db_session: AsyncSes
 
     if error_reason:
         await message.answer(
-            f"❗️ <b>Не могу принять ответ:</b> {error_reason}\n\nПопробуй ещё раз",
+            common.INVALID_ANSWER.format(error_reason=error_reason),
             parse_mode="HTML")
         return
 
@@ -476,11 +443,13 @@ async def process_uniq(message: Message, state: FSMContext, db_session: AsyncSes
     summ = user_data["summ"]
 
     await message.answer(
-                        f"Проект в батле будет выглядеть вот так:\n\n"
-                        f'🔢 <b><a href="{html.escape(link)}">{html.escape(name)} — {html.escape(subtitle)}</a></b>\n'
-                        f"<b>👉 Суть: </b>{html.escape(summ)}\n"
-                        f"<b>🔥 Почему круто: </b>{html.escape(clean_text)}\n\n"
-                        f"🔍 Проверь, всё верно?",
+                        txt.PREVIEW.format(
+                            link=html.escape(link),
+                            name=html.escape(name),
+                            subtitle=html.escape(subtitle),
+                            summ=html.escape(summ),
+                            uniq=html.escape(clean_text),
+                        ),
                         parse_mode="HTML", disable_web_page_preview=True, reply_markup=get_yes_no_keyboard())
 
 
@@ -499,12 +468,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
         await callback.message.delete()
             
         await callback.message.answer(
-            "⛔️ <b>Все 3 слота сейчас заняты!</b>\n\n"
-            "Но это не значит, что ты больше не можешь отправлять проекты.\n\n"
-            "✏️ Ты можешь редактировать любой свой проект.\n"
-            "🔄 Можешь заменить существующий проект на другой.\n"
-            "🏁 После участия проекта в батле его слот освободится для нового.\n\n"
-            "Загляни в раздел «Мои проекты» и выбери, что хочешь изменить!",
+            txt.SLOTS_FULL,
             parse_mode="HTML",
             reply_markup=get_my_projects_button()
         )
@@ -531,7 +495,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
 
         if not project or project.user_id != callback.from_user.id:
             await state.clear()
-            await callback.message.answer("⚠️ Ошибка", reply_markup=get_main_keyboard_by_user_role(user))
+            await callback.message.answer(txt.ERROR, reply_markup=get_main_keyboard_by_user_role(user))
             return
         
         project.name = name
@@ -567,7 +531,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
         project_id = project.id
 
     else:
-        await callback.message.answer("⚠️ Ошибка сценария", reply_markup=get_main_keyboard_by_user_role(user))
+        await callback.message.answer(txt.SCENARIO_ERROR, reply_markup=get_main_keyboard_by_user_role(user))
         await state.clear()
         await callback.answer()
         return
@@ -592,12 +556,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
     await callback.message.delete()
 
     await callback.message.answer(
-        "⏳ <b>Проект отправлен на модерацию!</b>\n\n"
-        "Модераторы проверят информацию. После одобрения "
-        "проект попадёт в общую базу Мясорубки и будет ждать "
-        "отбора в один из будущих батлов.\n\n"
-        "📩 О результате проверки я сообщу.\n\n"
-        "🥊 И помни: ты можешь участвовать снова и снова!",
+        txt.SUBMITTED,
         parse_mode="HTML",
         reply_markup=get_main_keyboard_by_user_role(user)
     )
@@ -609,13 +568,13 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
 @project_submit_router.callback_query(ProjectSubmitState.waiting_for_check, F.data == "confirm_no")
 async def process_no_check_confirm(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
 
-    await callback.message.edit_text("🔁 <b>Давай попробуем ещё раз</b>\n\n",
+    await callback.message.edit_text(txt.RETRY,
                                     parse_mode="HTML")
 
     await state.set_state(ProjectSubmitState.waiting_for_name)
     
     await callback.message.answer(
-        "3️⃣ <b>Как называется твой проект?</b>",
+        txt.ASK_NAME,
         parse_mode="HTML",
         reply_markup=get_cancel_keyboard()
     )
@@ -630,7 +589,7 @@ async def process_project_fix(callback: types.CallbackQuery, state: FSMContext, 
     project = await db_session.get(Project, project_id)
 
     if not project:
-        await callback.answer("⚠️ Проект не найден", show_alert=True)
+        await callback.answer(txt.PROJECT_NOT_FOUND, show_alert=True)
         return
 
     if project.user_id == callback.from_user.id and project.status != ProjectStatus.WAIT and project.status != ProjectStatus.ON_BATTLE and project.status != ProjectStatus.POST_BATTLE:
@@ -646,42 +605,34 @@ async def process_project_fix(callback: types.CallbackQuery, state: FSMContext, 
         )
 
         await callback.message.answer(
-            "В любой момент можно прерваться, нажав:\n<b>«❌ Отмена»</b>",
+            common.CANCEL_HINT,
             parse_mode="HTML",
             reply_markup=get_cancel_keyboard()
         )
         
-        await callback.message.answer("1️⃣ <b>Выбери категорию:</b>", reply_markup=keyboard, parse_mode="HTML")
+        await callback.message.answer(txt.ASK_CATEGORY, reply_markup=keyboard, parse_mode="HTML")
 
     elif project.status == ProjectStatus.WAIT:
         await callback.message.answer(
-            "🕘 <b>Проект сейчас на модерации.</b>\n\n"
-            "Как только модераторы примут решение, ты сможешь "
-            "отредактировать его, если потребуется.",
+            txt.EDIT_PENDING,
             parse_mode="HTML"
         )
 
     elif project.status == ProjectStatus.ON_BATTLE:
         await callback.message.answer(
-            "🥊 <b>Проект сейчас участвует в батле!</b>\n\n"
-            "Пока идёт голосование, редактировать его нельзя. "
-            "После завершения участия слот освободится, и ты сможешь "
-            "добавить новый проект.",
+            txt.EDIT_ON_BATTLE,
             parse_mode="HTML"
         )
 
     elif project.status == ProjectStatus.POST_BATTLE:
         await callback.message.answer(
-            "🏁 <b>Этот проект уже участвовал в батле!</b>\n\n"
-            "Его больше нельзя редактировать, но слот уже освобождён. "
-            "Можешь отправить новый проект на Мясорубку!",
+            txt.EDIT_POST_BATTLE,
             parse_mode="HTML"
         )
 
     else:
         await callback.message.answer(
-            "⚠️ <b>Не удалось открыть редактирование проекта.</b>\n\n"
-            "Попробуй вернуться в «Мои проекты» и выбрать его ещё раз.",
+            txt.EDIT_ERROR,
             parse_mode="HTML",
             reply_markup=get_main_keyboard_by_user_role(user)
         )

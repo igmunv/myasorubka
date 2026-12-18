@@ -1,3 +1,5 @@
+import texts.common as common
+
 from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.filters import CommandStart
@@ -31,7 +33,7 @@ catalog_router.message.filter(IsAllowedUser())
 catalog_router.callback_query.filter(IsAllowedUser())
 
 
-@catalog_router.message(StateFilter(None), F.text == "🗂️ Каталог")
+@catalog_router.message(StateFilter(None), F.text == common.BTN_CATALOG)
 async def cmd_catalog(message: Message, state: FSMContext, db_session: AsyncSession, user: User):
     await message.answer(
         text=txt.MAIN_CATALOG_USER_TEXT if user.role == UserRole.USER else txt.MAIN_CATALOG_DEVELOPER_TEXT,

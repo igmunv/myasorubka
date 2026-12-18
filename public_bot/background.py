@@ -1,3 +1,5 @@
+import texts.notifications as txt
+
 import asyncio
 import json
 import html
@@ -31,18 +33,13 @@ async def start_notification_worker(bot: Bot):
                     if decision == "approved":
                         await bot.send_message(
                             user_id,
-                            "🎉 <b>Твой профиль одобрен!</b>\n\n"
-                            "Теперь ты можешь отправлять свои проекты на Мясорубку! 🚀\n\n"
-                            "Переходи к отправке проекта и заявляй о себе нашему комьюнити 🥩",
+                            txt.PROFILE_APPROVED,
                             parse_mode="HTML"
                         )
                     else:
                         await bot.send_message(
                             user_id,
-                            "❌ <b>Профиль пока не прошёл модерацию</b>\n\n"
-                            "Причина:\n"
-                            f"<blockquote>{html.escape(str(reason))}</blockquote>\n\n"
-                            "Исправь указанные недочёты и отправь профиль на проверку ещё раз 👇",
+                            txt.PROFILE_REJECTED.format(reason=html.escape(str(reason))),
                             parse_mode="HTML",
                             reply_markup=get_retry_registration_keyboard()
                         )
@@ -57,16 +54,12 @@ async def start_notification_worker(bot: Bot):
                     project_id = data["project_id"]
                     
 
-                    project_info = f'<a href="{html.escape(project_link)}">{html.escape(project_name)}</a>'
+                    project_info = txt.PROJECT_LINK.format(project_link=html.escape(project_link), project_name=html.escape(project_name))
 
                     if decision == "approved":
                         await bot.send_message(
                             user_id,
-                            f"🎉 <b>Проект {project_info} одобрен!</b>\n\n"
-                            "Он добавлен в общую базу Мясорубки и теперь ждёт "
-                            "автоматического отбора в один из будущих батлов.\n\n"
-                            "📩 Если проект попадёт в батл, бот сообщит тебе об этом.\n"
-                            "А пока можешь заглянуть в «Мои проекты» и посмотреть его статус!",
+                            txt.PROJECT_APPROVED.format(project_info=project_info),
                             parse_mode="HTML",
                             reply_markup=get_my_projects_button(),
                             disable_web_page_preview=True
@@ -75,11 +68,7 @@ async def start_notification_worker(bot: Bot):
                     else:
                         await bot.send_message(
                             user_id,
-                            f"❌ <b>Проект {project_info} не прошёл модерацию</b>\n\n"
-                            f"<b>Причина:</b>\n"
-                            f"<blockquote>{html.escape(reason)}</blockquote>\n\n"
-                            "✏️ Исправь проект с учётом замечаний и отправь его на повторную модерацию.\n\n"
-                            "Новый проект создавать не нужно — этот слот останется за тобой.",
+                            txt.PROJECT_REJECTED.format(project_info=project_info, reason=html.escape(reason)),
                             parse_mode="HTML",
                             reply_markup=get_fix_project_button(project_id=project_id),
                             disable_web_page_preview=True

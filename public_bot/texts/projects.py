@@ -1,4 +1,4 @@
-import html
+from texts import common
 from shared.db.models.project import Project
 from aiogram import html
 
@@ -25,21 +25,21 @@ PROJECTS_EMPTY = (
 
 SELECT_PROJECTS_VIEW = "📦 Как показать проекты?"
 FIND_PROJECT_SELECT_CATEGORY = "Выбери категорию проекта."
-FIND_PROJECT_SELECT_SUBCATEGORY = "Выбери подкатегорию или нажми «🤷 Неважно», чтобы увидеть все проекты категории."
+FIND_PROJECT_SELECT_SUBCATEGORY = f"Выбери подкатегорию или нажми «{common.BTN_ANY}», чтобы увидеть все проекты категории."
 PROJECT_CATEGORIES_EMPTY = "Категорий пока нет."
 PROJECTS_NOT_FOUND = "По этим условиям проектов пока нет."
 BTN_FIND_PROJECT = "🔍 Найти проект"
 BTN_ALL_PROJECTS = "📦 Все проекты"
-BTN_RANDOM = "🎲 Великий рандом"
-BTN_BACK_TO_CATALOG = "🗂️ Назад в каталог"
-BTN_WHOLE_CATEGORY = "🤷 Неважно"
+BTN_RANDOM = common.BTN_RANDOM
+BTN_BACK_TO_CATALOG = common.BTN_BACK_TO_CATALOG
+BTN_WHOLE_CATEGORY = common.BTN_ANY
 BTN_CATEGORIES = "⬅️ К категориям"
 BTN_OPEN_PROJECT = "🔗 Открыть проект"
 BTN_PROJECTS_MENU = "📦 Меню проектов"
-BTN_PREVIOUS = "◀️"
-BTN_NEXT = "▶️"
-BTN_DISABLED = "⛔️"
-PAGE_COUNTER = "{current}/{total}"
+BTN_PREVIOUS = common.BTN_PREVIOUS
+BTN_NEXT = common.BTN_NEXT
+BTN_DISABLED = common.BTN_DISABLED
+PAGE_COUNTER = common.PAGE_COUNTER
 
 RANDOM_PROJECT_EMPTY = "😔 В каталоге пока нет проектов."
 

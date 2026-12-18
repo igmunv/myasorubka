@@ -1,3 +1,5 @@
+import texts.common as common
+
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -148,7 +150,7 @@ def get_random_project_keyboard(
     )
 
     builder.button(
-        text="🎲 Крутить ещё",
+        text=common.BTN_SPIN,
         callback_data=RandomProject(project_id=project_id).pack()
     )
 

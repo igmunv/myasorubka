@@ -19,7 +19,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import texts.chats as txt
 
-from html import escape
 
 from keyboards.chats import (
     ChatPage,
@@ -58,18 +57,6 @@ PROMO = {
     "yes": True,
     "no": None,
     "any": None
-}
-
-ACTIVITY = {
-    "high": "высокая",
-    "medium": "средняя",
-    "low": "низкая"
-}
-
-ACTIVITY_EMOJIES = {
-    "high": "🔥",
-    "medium": "⚡",
-    "low": "💤"
 }
 
 SEARCH_STEPS = (
@@ -138,7 +125,7 @@ async def cancel_find_chats(
 ):
     await state.clear()
 
-    await callback.answer("Поиск отменён")
+    await callback.answer(txt.SEARCH_CANCELLED)
 
     await callback.message.edit_text(
         text=txt.SELECT_CHATS_VIEW,
@@ -241,7 +228,7 @@ async def select_category(
 
         if category is None:
             await callback.answer(
-                "Категория не найдена",
+                txt.CATEGORY_NOT_FOUND,
                 show_alert=True
             )
             return
@@ -326,7 +313,7 @@ async def select_members(
     Search.waiting_for_activity,
     F.data.in_({
         f"chats:find:activity:{v}"
-        for v in (*ACTIVITY, "any")
+        for v in (*txt.ACTIVITY, "any")
     }),
 )
 async def select_activity(
@@ -382,8 +369,8 @@ async def show_results(
     state: FSMContext | None = None,
 ):
     # Проверяем корректность критериев
-    if page.promo not in PROMO or page.activity not in (*ACTIVITY, "any"):
-        await callback.answer("Некорректные параметры поиска")
+    if page.promo not in PROMO or page.activity not in (*txt.ACTIVITY, "any"):
+        await callback.answer(txt.INVALID_FILTERS)
         return
 
     # Получаем чаты с учётом критериев
@@ -402,9 +389,9 @@ async def show_results(
     # Если чаты не найдены
     if not chats:
         await callback.answer(
-            "😕 Чатов с такими критериями не найдено."
+            txt.NO_MATCHES
             if state is not None
-            else "😕 В каталоге пока нет чатов."
+            else txt.EMPTY_CATALOG
         )
 
         if callback.data != "chats:all":
@@ -424,16 +411,7 @@ async def show_results(
 
     chat = chats[index]
 
-    members_count=f"{chat.members_count:,}".replace(",", " ")
-    text = txt.CHAT_CARD.format(
-        link=escape(chat.link),
-        name=escape(chat.name),
-        members_count=members_count,
-        activity_emoji=ACTIVITY_EMOJIES[chat.activity_level.value],
-        activity=ACTIVITY[chat.activity_level.value],
-        language=escape(chat.language),
-        promo="разрешена" if chat.self_promo_allowed else "запрещена"
-    )
+    text = txt.chat_info(chat)
 
     await callback.message.edit_text(
         text=text,
@@ -479,17 +457,7 @@ async def random_chat(
 
     await callback.answer()
 
-    members_count = f"{chat.members_count:,}".replace(",", " ")
-
-    text = txt.CHAT_CARD.format(
-        link=escape(chat.link),
-        name=escape(chat.name),
-        members_count=members_count,
-        activity_emoji=ACTIVITY_EMOJIES[chat.activity_level.value],
-        activity=ACTIVITY[chat.activity_level.value],
-        language=escape(chat.language),
-        promo="разрешена" if chat.self_promo_allowed else "запрещена"
-    )
+    text = txt.chat_info(chat)
 
     await callback.message.edit_text(
         text=text,

@@ -54,3 +54,46 @@ async def get_profile_main_text(user: User, db_session: AsyncSession) -> str:
             f'⭐️ <b>Давайте поддержим автора и его проект!</b></blockquote>\n\n'
             f"💡 Хочешь что-то поправить или посмотреть свои проекты? Жми кнопки ниже"
         )
+PROJECT_HEADER = (
+    '📂 <b>Проект {current} из {total}</b>\n\n'
+)
+
+PROJECT_CARD = (
+    '🔢 <b><a href="{link}">{name} — {subtitle}</a></b>\n'
+    '<b>👉 Суть: </b>{summ}\n'
+    '<b>🔥 Почему круто: </b>{uniq}\n\n'
+    '<b>📁 Категория: </b>{category_name}\n'
+    '<b>🏷️ Подкатегория: </b>{sub_category_name}\n\n'
+    '<b>Статус: </b><i>{status}</i>\n'
+)
+
+STATUS_WAIT = 'на модерации 🕘'
+UNKNOWN_CATEGORY = 'Не указана'
+REJECTION_REASON = (
+    '<b>Причина:\n'
+    '</b><blockquote>{reason_text}</blockquote>'
+)
+
+STATUS_FAIL = 'модерация не пройдена ❌'
+NO_REASON = 'Причина не указана'
+REGISTER_FIRST = '⚠️ <b>Сначала нужно зарегистрироваться!</b>'
+STATUS_READY = 'проверено ✅'
+NO_PROJECTS = (
+    '📂 <b>У тебя пока нет добавленных проектов</b>\n\n'
+    'Отправь проект на Мясорубку — и он появится здесь!'
+)
+
+NO_MORE_PROJECTS = 'У тебя больше нет проектов'
+PENDING = (
+    '⏳ <b>Профиль ещё на модерации!</b>\n\n'
+    'Дождись решения модератора. Пока проверка не завершена, редактировать профиль нельзя.'
+)
+
+EDIT_INTRO = (
+    '✏️ <b>Давай обновим твой профиль!</b>\n\n'
+    'Если твой проект победит, именно эта информация появится в посте о победителе на канале.\n\n'
+    '🔥 Сделай так, чтобы аудитории было интересно узнать тебя!'
+)
+
+STATUS_ON_BATTLE = 'на батле 🥩'
+STATUS_POST_BATTLE = 'после батла 🏖'

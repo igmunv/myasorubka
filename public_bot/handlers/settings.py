@@ -1,3 +1,5 @@
+import texts.common as common
+
 from aiogram import Router, F, types
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
@@ -33,7 +35,7 @@ settings_router.message.filter(IsAllowedUser())
 settings_router.callback_query.filter(IsAllowedUser())
 
 
-@settings_router.message(StateFilter(None), F.text == "⚙️ Настройки")
+@settings_router.message(StateFilter(None), F.text == common.BTN_SETTINGS)
 async def cmd_settings(message: Message, state: FSMContext, db_session: AsyncSession, user: User):
     text = txt.DEVELOPER_SETTINGS_MAIN if user.role == UserRole.DEVELOPER else txt.USER_SETTINGS_MAIN
     await message.answer(text, reply_markup=get_settings_keyboard(user.role))

@@ -1,3 +1,6 @@
+import texts.common as common
+import texts.registration as txt
+
 from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
@@ -40,7 +43,7 @@ MAX_ABOUT_SIZE = 250
 MIN_ABOUT_SIZE = 50
 
 
-@registration_router.message(RegistrationState(), F.text == "❌ Отмена")
+@registration_router.message(RegistrationState(), F.text == common.BTN_CANCEL)
 async def cmd_cancel(message: Message, state: FSMContext, user: User):
 
     user_data = await state.get_data()
@@ -51,8 +54,7 @@ async def cmd_cancel(message: Message, state: FSMContext, user: User):
     if is_edit:
 
         await message.answer(
-            "🙅‍♂️ <b>Редактирование профиля отменено</b>\n\n"
-            "Все изменения отменены. Твой прежний профиль остался без изменений.",
+            txt.CANCEL_EDIT,
             parse_mode="HTML",
             reply_markup=get_main_keyboard_by_user_role(user)
         )
@@ -60,9 +62,7 @@ async def cmd_cancel(message: Message, state: FSMContext, user: User):
     else:
 
         await message.answer(
-            "🙅‍♂️ <b>Регистрация отменена</b>\n\n"
-            "Твой профиль не отправлен на модерацию. "
-            "Когда будешь готов, сможешь начать регистрацию заново.",
+            txt.CANCEL_REGISTRATION,
             parse_mode="HTML",
             reply_markup=get_main_keyboard_by_user_role(user)
         )
@@ -73,17 +73,14 @@ async def process_butt_profile_registr(callback: types.CallbackQuery, state: FSM
 
     if user.status == UserStatus.READY:
         await callback.message.answer(
-            "⚠️ <b>Регистрация уже пройдена!</b>\n\nЕсли хочешь изменить какую-то информацию о себе, то нажми на кнопку ниже",
+            txt.ALREADY_REGISTERED,
             parse_mode="HTML",
             reply_markup=get_edit_profile_keyboard()
         )
 
     elif user.status == UserStatus.WAIT:
         await callback.message.answer(
-            "⏳ <b>Твой профиль уже на модерации</b>\n\n"
-            "Модераторы проверяют данные. "
-            "Пока проверка не завершена, изменить профиль нельзя.\n\n"
-            "Я сообщу тебе о результате!",
+            txt.PENDING,
             parse_mode="HTML"
         )
         
@@ -96,11 +93,7 @@ async def process_butt_profile_registr(callback: types.CallbackQuery, state: FSM
         await send_cancel_keyboard(callback.message)
 
         await callback.message.answer(
-            "🔥 <b>Давай создадим твой профиль!</b>\n\n"
-            "Он понадобится для участия в Мясорубке. "
-            "Если твой проект победит в батле, информация об авторе "
-            "появится в отдельном посте на канале.\n\n"
-            "Заполняй всё внимательно — эти данные увидит наше комьюнити!",
+            txt.INTRO,
             parse_mode="HTML",
             reply_markup=get_go_keyboard()
         )
@@ -113,10 +106,7 @@ async def process_go_reg_or_edit(callback: types.CallbackQuery, state: FSMContex
 
     if user.status == UserStatus.WAIT:
         await callback.message.answer(
-            "⏳ <b>Твой профиль уже на модерации</b>\n\n"
-            "Модераторы проверяют данные. "
-            "Пока проверка не завершена, изменить профиль нельзя.\n\n"
-            "Я сообщу тебе о результате!",
+            txt.PENDING,
             parse_mode="HTML"
         )
 
@@ -125,9 +115,7 @@ async def process_go_reg_or_edit(callback: types.CallbackQuery, state: FSMContex
         await state.set_state(RegistrationState.waiting_for_name)
         
         await callback.message.answer(
-            "1️⃣ <b>Как тебя называть?</b>\n\n"
-            "Укажи своё имя или никнейм.\n"
-            f"<i>От {MIN_NAME_SIZE} до {MAX_NAME_SIZE} символов.</i>",
+            txt.ASK_NAME.format(min_name_size=MIN_NAME_SIZE, max_name_size=MAX_NAME_SIZE),
             parse_mode="HTML",
         )
 
@@ -139,15 +127,13 @@ async def process_retry_registration(callback: types.CallbackQuery, state: FSMCo
     
     if user.status == UserStatus.WAIT:
         await callback.message.answer(
-            "🕘 <b>Твой профиль уже ожидает проверки!</b>\n\n"
-            "Модераторы проверят его и я сообщу тебе о результате.\n\n"
-            "🚀 Как только профиль одобрят, ты сможешь отправлять свои проекты на Мясорубку!",
+            txt.WAITING,
             parse_mode="HTML"
         )
 
     elif user.status == UserStatus.READY:
         await callback.message.answer(
-            "⚠️ <b>Регистрация уже пройдена!</b>\n\nЕсли хочешь изменить какую-то информацию о себе, то нажми на кнопку ниже",
+            txt.ALREADY_REGISTERED,
             parse_mode="HTML",
             reply_markup=get_edit_profile_keyboard()
         )
@@ -161,9 +147,7 @@ async def process_retry_registration(callback: types.CallbackQuery, state: FSMCo
         await send_cancel_keyboard(callback.message)
 
         await callback.message.answer(
-            "1️⃣ <b>Как тебя называть?</b>\n\n"
-            "Укажи своё имя или никнейм.\n"
-            f"<i>От {MIN_NAME_SIZE} до {MAX_NAME_SIZE} символов.</i>",
+            txt.ASK_NAME.format(min_name_size=MIN_NAME_SIZE, max_name_size=MAX_NAME_SIZE),
             parse_mode="HTML",
         )
 
@@ -175,10 +159,7 @@ async def process_name(message: Message, state: FSMContext):
 
     if not message.text:
         await message.answer(
-            "❗️ <b>Не получилось принять имя</b>\n\n"
-            f"Укажи имя или никнейм длиной от {MIN_NAME_SIZE} до "
-            f"{MAX_NAME_SIZE} символов.\n"
-            "Попробуй ещё раз:",
+            txt.MISSING_NAME.format(min_name_size=MIN_NAME_SIZE, max_name_size=MAX_NAME_SIZE),
             parse_mode="HTML"
         )
         return
@@ -188,7 +169,7 @@ async def process_name(message: Message, state: FSMContext):
 
     if error_reason:
         await message.answer(
-            f"❗️ <b>Не могу принять ответ:</b> {error_reason}\n\nПопробуй ещё раз:",
+            txt.INVALID_ANSWER.format(error_reason=error_reason),
             parse_mode="HTML",
         )
         return
@@ -196,9 +177,7 @@ async def process_name(message: Message, state: FSMContext):
     await state.update_data(name=clean_name)
     await state.set_state(RegistrationState.waiting_for_portfolio)
     await message.answer(
-        "2️⃣ <b>Где тебя можно найти?</b>\n\n"
-        "Отправь ссылку на свой Telegram, GitHub, личный сайт "
-        "или другой ресурс, где можно узнать о тебе побольше.",
+        txt.ASK_LINK,
         parse_mode="HTML",
     )
 
@@ -207,10 +186,7 @@ async def process_name(message: Message, state: FSMContext):
 async def process_portfolio(message: Message, state: FSMContext):
     if not message.text:
         await message.answer(
-            "❗️ <b>Не получилось принять ссылку</b>\n\n"
-            "Проверь, что отправил корректную ссылку на свой Telegram, "
-            "GitHub, сайт или другой ресурс.\n"
-            "Попробуй ещё раз:",
+            txt.MISSING_LINK,
             parse_mode="HTML"
         )
         return
@@ -220,7 +196,7 @@ async def process_portfolio(message: Message, state: FSMContext):
 
     if error_reason:
         await message.answer(
-            f"❗️ <b>Не могу принять ссылку:</b> {error_reason}\n\nПопробуй ещё раз:",
+            txt.INVALID_LINK.format(error_reason=error_reason),
             parse_mode="HTML",
         )
         return
@@ -228,10 +204,7 @@ async def process_portfolio(message: Message, state: FSMContext):
     await state.update_data(portfolio=normalized_url)
     await state.set_state(RegistrationState.waiting_for_about)
     await message.answer(
-        "3️⃣ <b>Расскажи немного о себе</b>\n\n"
-        "Чем занимаешься, какой у тебя опыт, какие технологии используешь? "
-        "Можешь рассказать о своих интересах и увлечениях.\n\n"
-        f"<i>От {MIN_ABOUT_SIZE} до {MAX_ABOUT_SIZE} символов.</i>",
+        txt.ASK_ABOUT.format(min_about_size=MIN_ABOUT_SIZE, max_about_size=MAX_ABOUT_SIZE),
         parse_mode="HTML",
     )
 
@@ -241,11 +214,7 @@ async def process_about(message: Message, state: FSMContext, db_session: AsyncSe
 
     if not message.text:
         await message.answer(
-            "❗️ <b>Не получилось получить описание</b>\n\n"
-            "Расскажи немного о себе: чем занимаешься, какой у тебя опыт "
-            "и какие технологии используешь.\n\n"
-            f"<i>От {MIN_ABOUT_SIZE} до {MAX_ABOUT_SIZE} символов.</i>\n"
-            "Попробуй ещё раз:",
+            txt.MISSING_ABOUT.format(min_about_size=MIN_ABOUT_SIZE, max_about_size=MAX_ABOUT_SIZE),
             parse_mode="HTML",
         )
         return
@@ -255,7 +224,7 @@ async def process_about(message: Message, state: FSMContext, db_session: AsyncSe
 
     if error_reason:
         await message.answer(
-            f"❗️ <b>Не могу принять ответ:</b> {error_reason}\n\nПопробуй ещё раз:",
+            txt.INVALID_ANSWER.format(error_reason=error_reason),
             parse_mode="HTML",
         )
         return
@@ -269,15 +238,11 @@ async def process_about(message: Message, state: FSMContext, db_session: AsyncSe
 
     await message.answer(
 
-        f"👀 <b>Посмотри, как будет выглядеть информация о тебе "
-        f"в посте, если твой проект победит:</b>\n\n"
-        f'<blockquote>🏆 <b>Победитель МЯСОРУБКИ #123</b>\n\n'
-        f"Здесь будет описание твоего проекта...\n\n"
-        f"🥇 <b>Автор:</b> {html.escape(name)}\n"
-        f"💬 <b>О себе:</b> {html.escape(clean_about)}\n"
-        f'<b><a href="{html.escape(portfolio)}">🔗 Найти меня можно здесь</a></b>\n\n'
-        f'⭐️ <b>Давайте поддержим автора и его проект!</b></blockquote>\n\n'
-        f"Всё верно? Проверь данные перед отправкой на модерацию 👇",
+        txt.PREVIEW.format(
+            name=html.escape(name),
+            about=html.escape(clean_about),
+            portfolio=html.escape(portfolio),
+        ),
 
         parse_mode="HTML", disable_web_page_preview=True, reply_markup=get_yes_no_keyboard())
 
@@ -288,18 +253,14 @@ async def process_no_check_confirm(callback: types.CallbackQuery, state: FSMCont
     await callback.answer()
 
     await callback.message.edit_text(
-        "🔁 <b>Давай заполним профиль заново</b>\n\n"
-        "Начнём с имени. После этого снова проверишь все данные "
-        "перед отправкой на модерацию.",
+        txt.RETRY,
         parse_mode="HTML"
     )
     
     await state.set_state(RegistrationState.waiting_for_name)
     
     await callback.message.answer(
-        "1️⃣ <b>Как тебя называть?</b>\n\n"
-        "Укажи своё имя или никнейм.\n"
-        f"<i>От {MIN_NAME_SIZE} до {MAX_NAME_SIZE} символов.</i>",
+        txt.ASK_NAME.format(min_name_size=MIN_NAME_SIZE, max_name_size=MAX_NAME_SIZE),
         parse_mode="HTML",
     )
 
@@ -344,12 +305,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
     await state.clear()
 
     await callback.message.answer(
-        "⏳ <b>Профиль отправлен на модерацию!</b>\n\n"
-        "Модераторы проверят заполненную информацию. "
-        "Пока профиль находится на проверке, изменить его не получится.\n\n"
-        "✅ После одобрения ты сможешь отправлять свои проекты "
-        "на Мясорубку!\n\n"
-        "📩 О результате проверки я сообщу.",
+        txt.SUBMITTED,
         parse_mode="HTML",
         reply_markup=get_main_keyboard_by_user_role(user)
     )

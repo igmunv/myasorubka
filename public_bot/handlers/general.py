@@ -1,3 +1,5 @@
+import texts.common as common
+
 from aiogram import Router, F, types
 from aiogram.types import Message
 from aiogram.filters import CommandStart
@@ -30,13 +32,13 @@ async def cmd_start(message: Message, state: FSMContext, db_session: AsyncSessio
     await state.clear()
         
     if user.status == UserStatus.NEW:
-        await message.answer(f"С возвращением!", reply_markup=get_main_keyboard_by_user_role(user))
+        await message.answer(common.WELCOME_BACK, reply_markup=get_main_keyboard_by_user_role(user))
 
     else:
-        await message.answer(f"С возвращением, {user.name}!", reply_markup=get_main_keyboard_by_user_role(user))
+        await message.answer(common.WELCOME_BACK_NAMED.format(name=user.name), reply_markup=get_main_keyboard_by_user_role(user))
 
 
-@general_router.message(F.text == "❌ Отмена")
+@general_router.message(F.text == common.BTN_CANCEL)
 async def cancel(
     message: Message,
     state: FSMContext,
@@ -47,9 +49,9 @@ async def cancel(
     await state.clear()
 
     if current_state:
-        text = "❌ Действие отменено."
+        text = common.CANCELLED
     else:
-        text = "🏠 Главное меню"
+        text = common.MAIN_MENU
 
     await message.answer(
         text,
