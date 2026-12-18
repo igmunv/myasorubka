@@ -14,7 +14,9 @@ async def page(
     """Нумеруем весь доступный раздел до применения курсора текущей карточки."""
     condition = {
         "done": """i.status='closed' AND (
-            EXISTS (SELECT 1 FROM projects p WHERE p.id=i.selected
+            EXISTS (SELECT 1 FROM projects p
+                    JOIN exchange_projects binding ON binding.project=p.id
+                    WHERE p.id=i.selected AND binding.idea=i.id
                     AND p.status IN ('READY','ON_BATTLE','POST_BATTLE'))
             OR EXISTS (SELECT 1 FROM exchange_posts s WHERE s.id=i.selected_post
                        AND s.idea=i.id AND s.status='open' AND s.kind='link')

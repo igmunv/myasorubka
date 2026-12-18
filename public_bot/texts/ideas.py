@@ -2,11 +2,10 @@ from html import escape
 
 LABEL = "💡 Биржа идей"
 INTRO = "💡 <b>Биржа идей</b>\n\nРасскажи, какого продукта тебе не хватает, или поддержи чужую идею."
-DESCRIPTION = "\n• <b>Биржа идей</b> — предложи идею или возьмись за её разработку."
 NEW = "✍️ Предложить идею"
 TAKEN = "🛠 Взялся за разработку"
-ALL = "💡 Все идеи"
-MINE = "Мои идеи"
+ALL = "💡 Все"
+MINE = "🫵 Мои"
 TAKE = "🛠 Взяться за разработку"
 TITLE = "Как назовём идею? Введи от 3 до 100 символов в одну строку."
 BODY = "Опиши идею в одном сообщении (10–2000 символов). Имя автора не показываем."
@@ -58,10 +57,10 @@ ASK = "Этот проект реализует идею с биржи?"
 PICK = "Выбери идею, за которую ты взялся."
 APPROVED = "✅ Одобрено"
 REJECTED = "❌ Отклонено"
-UPDATED = "К идее «{}» добавлено новое предложение."
+UPDATED = "К идее «{}» добавлено новое дополнение."
 KINDS = {"idea": "Идея", "note": "Дополнение", "link": "Решение"}
 CATALOG = "📦 Выбрать из каталога"
-EXTERNAL = "🔗 Прислать ссылку"
+EXTERNAL = "🔗 Стороннее решение"
 SOURCE = "Где нашлось решение?"
 SELECT = "Предложить этот проект"
 NO_CLOSE = "Нет, закрыть без проекта"
@@ -98,7 +97,7 @@ LEFT = "Ты отказался от разработки."
 
 PROJECT_UNAVAILABLE = "Этот проект больше недоступен для этой идеи."
 
-REALIZED = "✅ Реализованные идеи"
+REALIZED = "✅ Реализованные"
 SOLVED = "✅ Идея закрыта и добавлена в «Реализованные идеи»."
 CLOSE_OPTIONS = "Как хочешь закрыть идею «{}»?"
 PROJECT_OPTIONS = (
@@ -111,7 +110,12 @@ OTHER_SOLUTION = "Выбрать другой проект или ссылку"
 FIND_SOLUTION = "Выбрать проект или ссылку"
 WITHOUT_SOLUTION = "Закрыть без решения"
 NO_SOLUTIONS = "Пока нет других одобренных проектов или ссылок."
-SOLUTION_HEADING = "✅ <b>Решение автора</b>"
+REALIZED_IDEA = (
+    "💡 <b>Идея</b>\n\n"
+    "<blockquote>{idea}</blockquote>\n\n"
+    "✅ <b>Реализация</b>\n\n"
+    "<blockquote>{solution}</blockquote>"
+)
 RETURN_PROJECT = "↩️ К проекту"
 RETURN_OPTIONS = "↩️ К выбору действия"
 
@@ -120,3 +124,21 @@ def solution_card(name: str, url: str, description: str) -> str:
     """Ссылка находится в названии проекта."""
     title = f'<a href="{escape(url)}"><b>{escape(name)}</b></a>'
     return f"{title}\n\n{escape(description)}" if description else title
+
+
+NOTE_CONFIRM = "Проверь дополнение перед отправкой на модерацию."
+
+
+def note_quote(body: str) -> str:
+    """Пользовательский текст экранируем до добавления HTML-разметки."""
+    return f"<blockquote>{escape(body)}</blockquote>"
+
+
+def solution_quote(card_html: str) -> str:
+    """Сохраняем ссылку в заголовке уже отформатированной карточки."""
+    return f"<blockquote>{card_html}</blockquote>"
+
+NOTE_APPROVED = (
+    "✅ <b>Ваше дополнение к идее №{idea_id} одобрено!</b>\n\n"
+    "{note}"
+)

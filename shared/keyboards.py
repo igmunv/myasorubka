@@ -41,13 +41,10 @@ def get_main_admin_keyboard() -> ReplyKeyboardMarkup:
     """Возвращает главную админскую клавиатуру"""
     builder = ReplyKeyboardBuilder()
     
-    builder.button(text="🛂 Профили")
-    builder.button(text="🛂 Проекты")
+    builder.button(text="📥 Необработанные заявки")
     builder.button(text="📢 Рассылка")
-    # builder.button(text="↩️ Отозвать") # не реализовано
-    
-    builder.adjust(2, 2)
-    
+    builder.adjust(1)
+
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
 
 
@@ -78,31 +75,55 @@ def get_main_developer_keyboard() -> ReplyKeyboardMarkup:
 
 
 def get_main_user_keyboard() -> ReplyKeyboardMarkup:
-    """Возвращает главную клавиатуру для пользователя"""
+    """Возвращает главную клавиатуру пользователя."""
+
     builder = ReplyKeyboardBuilder()
 
+    builder.button(text="✍️ Предложить идею")
     builder.button(text="🗂️ Каталог")
     builder.button(text="⚙️ Настройки")
-    
-    builder.adjust(2)
-    
-    return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
+
+    builder.adjust(1, 2)
+
+    return builder.as_markup(
+        resize_keyboard=True,
+        one_time_keyboard=False,
+    )
 
 
-def get_catalog_keyboard(user_role: UserRole) -> InlineKeyboardMarkup:
-    """Возвращает клавиатуру каталога"""
+def get_catalog_keyboard(
+    user_role: UserRole
+) -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру каталога."""
+
     builder = InlineKeyboardBuilder()
-        
-    builder.button(text="🏆 Зал славы", callback_data="catalog:hall_of_fame")
-    builder.button(text="📦 Проекты", callback_data="catalog:projects")
-    builder.button(text="💡 Биржа идей", callback_data="ideas:home")
+
+    builder.button(
+        text="⚔️ Батлы",
+        callback_data="catalog:battles",
+    )
+
+    builder.button(
+        text="📦 Проекты",
+        callback_data="catalog:projects",
+    )
+
+    builder.button(
+        text="💡 Биржа идей",
+        callback_data="ideas:home",
+    )
 
     if user_role == UserRole.DEVELOPER:
         builder.button(text="💬 Чаты", callback_data="catalog:chats")
-    
-    # Располагаем их в один ряд (по 2 кнопки в строке)
-    builder.adjust(1,1,1)
-    
+        builder.button(text="🥩 Мясной цех", callback_data="catalog:mentorship")
+
+    builder.button(text="🤝 Партнёры", callback_data="catalog:partners")
+
+    if user_role == UserRole.DEVELOPER:
+        builder.adjust(1, 1, 1, 1, 2)
+    else:
+        builder.adjust(1)
+
     return builder.as_markup()
 
 
@@ -159,9 +180,8 @@ def get_profile_keyboard(user: User) -> InlineKeyboardMarkup:
 
     elif user.status == UserStatus.READY:
         builder.button(text="✏️ Изменить", callback_data="profile_edit")
-        builder.button(text="📁 Мои Проекты", callback_data="profile_projects")
         builder.button(text="⚙️ Настройки", callback_data="profile:settings")
-        builder.adjust(2, 1)
+        builder.adjust(2)
         
     return builder.as_markup()
 
@@ -246,8 +266,8 @@ def get_project_keyboard(
 
     builder.row(
         InlineKeyboardButton(
-            text="👤 Назад в профиль",
-            callback_data="back_to_profile",
+            text="📦 Меню проектов",
+            callback_data="catalog:projects",
         )
     )
 
@@ -262,7 +282,8 @@ class HallOfFamePaginationCallback(CallbackData, prefix="hof_page"):
 
 def get_halloffame_keyboard(
     current_index: int,
-    total_count: int
+    total_count: int,
+    back_label: str,
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
@@ -287,8 +308,8 @@ def get_halloffame_keyboard(
 
     builder.row(
         InlineKeyboardButton(
-            text="🗂️ Назад в каталог",
-            callback_data="back_to_catalog"
+            text=back_label,
+            callback_data="catalog:battles",
         )
     )
 

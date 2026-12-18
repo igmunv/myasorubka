@@ -30,7 +30,7 @@ async def main():
 
     bot = create_bot(config.admin_bot_token, proxy_url=config.proxy_url)
 
-    dp = Dispatcher(storage=storage)
+    dp = Dispatcher(storage=storage, events_isolation=storage.create_isolation())
 
     dp.update.middleware(DBSessionMiddleware())
 

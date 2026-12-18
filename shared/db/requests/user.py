@@ -32,5 +32,8 @@ async def update_user_role(
     await db_session.commit()
 
 
-async def get_user_by_id(session: AsyncSession, user_id: int):
-    return session.get(User, user_id)
+async def get_user_by_id(
+    session: AsyncSession,
+    user_id: int
+) -> User | None:
+    return await session.get(User, user_id)

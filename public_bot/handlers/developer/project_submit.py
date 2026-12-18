@@ -1,3 +1,5 @@
+import logging
+from redis.exceptions import RedisError
 from shared.db.requests import ideas as exchange
 from shared.db.models.ideas import IdeaProject
 from keyboards.ideas import btn, kb, choices
@@ -605,6 +607,7 @@ async def save_project(
     elif idea_id is not None:
         db_session.add(IdeaProject(project=project_id, idea=idea_id))
 
+    # Проект и связь фиксируются вместе до очистки FSM и публикации в Redis.
     await db_session.commit()
     await state.clear()
 
@@ -621,7 +624,11 @@ async def save_project(
         "cat": cat,
         "scat": scat
     })
-    await redis_client.lpush("public_admin_moder_queue", payload)
+    try:
+        await redis_client.lpush("public_admin_moder_queue", payload)
+    except RedisError:
+        # Заявка доступна администратору в PostgreSQL. Повторять подачу не нужно.
+        logging.exception("Не удалось поставить проект %s в очередь модерации", project_id)
 
     await callback.message.delete()
 

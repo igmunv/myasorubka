@@ -62,11 +62,13 @@ async def send_message(worker_bot: Bot,
         raise RuntimeError("db session is None or reply_markup != None")
 
     if keyboard_by_role:
-        reply_markup = get_main_keyboard_by_user_role(get_user_by_id(db_session, user_id))
+
+        user = await get_user_by_id(db_session, user_id)
+        reply_markup = get_main_keyboard_by_user_role(user)
 
     await worker_bot.send_message(chat_id=user_id, 
                                   text=text, 
-                                  arse_mode="HTML", 
+                                  parse_mode="HTML", 
                                   disable_web_page_preview=True, 
                                   reply_markup=reply_markup)
 

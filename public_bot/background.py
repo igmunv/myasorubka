@@ -108,6 +108,12 @@ async def exchange_notification(bot, data):
             markup = kb([btn(t.VIEW, f"project:mine:{data['idea']}:{project_id}")])
         else:
             markup = kb([btn(t.BACK, f"same:mine:{data['idea']}")])
+    # Уведомление об одобрении дополнения.
+    elif event == "open" and data["kind"] == "note" and data.get("body"):
+        body = t.NOTE_APPROVED.format(
+            idea_id=data["idea_id"],
+            note=t.note_quote(data["body"]),
+        )
     elif event == "fail" and data["kind"] == "idea":
         body = t.declined(data.get("idea_id"), data["title"], data["reason"])
     elif event in ("taken", "updated"):

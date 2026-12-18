@@ -117,30 +117,43 @@ async def format_project_text(project: Project, db_session, total_count, current
 
 
 @profile_router.callback_query(StateFilter(None), F.data == "profile_projects")
-async def process_butt_my_projects(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
-    projects = await get_user_projects(db_session, callback.from_user.id)
+async def process_butt_my_projects(
+    callback: types.CallbackQuery,
+    db_session: AsyncSession,
+) -> None:
+    """Открывает первый проект разработчика."""
 
+    projects = await get_user_projects(
+        db_session,
+        callback.from_user.id,
+    )
+
+    # Если проектов нет, оставляем пользователя в текущем меню.
     if not projects:
-        await callback.message.edit_text(
-            txt.NO_PROJECTS,
-            parse_mode="HTML"
-        )
-        await callback.answer()
+        await callback.answer(txt.NO_MORE_PROJECTS, show_alert=True)
         return
-        
-    # 3. Берем первый проект (индекс 0)
+
     current_index = 0
     current_project = projects[current_index]
-    
-    # 4. Формируем текст и клавиатуру с помощью наших функций из прошлого шага
-    text = await format_project_text(current_project, db_session, len(projects), current_index=current_index)
-    keyboard = get_project_keyboard(current_index, len(projects), current_project.id)
-    
-    # 5. Отправляем сообщение пользователю
+
+    text = await format_project_text(
+        current_project,
+        db_session,
+        len(projects),
+        current_index=current_index,
+    )
+
+    keyboard = get_project_keyboard(
+        current_index,
+        len(projects),
+        current_project.id,
+    )
+
     await callback.message.edit_text(
         text=text,
         reply_markup=keyboard,
-        disable_web_page_preview=True
+        parse_mode="HTML",
+        disable_web_page_preview=True,
     )
 
     await callback.answer()

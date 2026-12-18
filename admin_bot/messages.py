@@ -4,13 +4,13 @@ import html
 
 
 async def send_user_reg_approval_form(bot: Bot, chat_id: int, user_id: int, 
-                                      name: str, portfolio: str, about: str
+                                      name: str, portfolio: str, about: str, revision: str
                                       ):
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [
-            InlineKeyboardButton(text="✅ Принять", callback_data=f"mod_registration_approve:{user_id}"),
-            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"mod_registration_reject:{user_id}")
+            InlineKeyboardButton(text="✅ Принять", callback_data=f"reviewu:approve:{user_id}:{revision}"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"reviewu:reject:{user_id}:{revision}")
         ]
     ])
 
@@ -33,13 +33,13 @@ async def send_user_reg_approval_form(bot: Bot, chat_id: int, user_id: int,
 async def send_project_approval_form(bot: Bot, chat_id: int, user_id: int, 
                                      project_id: int, link: str, name: str, 
                                      subtitle: str, summ: str, uniq: str, 
-                                     cat: str, scat: str, idea=None
+                                     cat: str, scat: str, idea, revision: str
                                      ):
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [
-            InlineKeyboardButton(text="✅ Принять", callback_data=f"mod_project_submit_approve:{user_id}:{project_id}"),
-            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"mod_project_submit_reject:{user_id}:{project_id}")
+            InlineKeyboardButton(text="✅ Принять", callback_data=f"reviewp:approve:{project_id}:{revision}"),
+            InlineKeyboardButton(text="❌ Отклонить", callback_data=f"reviewp:reject:{project_id}:{revision}")
         ]
     ])
 

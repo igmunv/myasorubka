@@ -6,6 +6,8 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import texts.projects as txt
 
+from shared.db.models.user import UserRole
+
 PAGE_SIZE = 4
 
 
@@ -20,15 +22,33 @@ class ProjectPage(CallbackData, prefix="pview"):
     index: int = 0
 
 
-def get_projects_view_keyboard() -> InlineKeyboardMarkup:
+def get_projects_view_keyboard(
+    user_role: UserRole,
+) -> InlineKeyboardMarkup:
+    """Возвращает меню проектов с учётом роли пользователя."""
+
     builder = InlineKeyboardBuilder()
 
     builder.button(text=txt.BTN_FIND_PROJECT, callback_data="projects:find")
     builder.button(text=txt.BTN_ALL_PROJECTS, callback_data="projects:all")
-    builder.button(text=txt.BTN_RANDOM, callback_data="projects:random")
-    builder.button(text=txt.BTN_BACK_TO_CATALOG, callback_data="back_to_catalog")
 
-    builder.adjust(1)
+    if user_role == UserRole.DEVELOPER:
+        builder.button(
+            text=txt.BTN_MY_PROJECTS,
+            callback_data="profile_projects",
+        )
+
+    builder.button(text=txt.BTN_RANDOM, callback_data="projects:random")
+
+    builder.button(
+        text=txt.BTN_BACK_TO_CATALOG,
+        callback_data="back_to_catalog",
+    )
+
+    if user_role == UserRole.DEVELOPER:
+        builder.adjust(1, 2, 1, 1)
+    else:
+        builder.adjust(1)
 
     return builder.as_markup()
 

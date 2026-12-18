@@ -20,7 +20,7 @@ from shared.utils.redis import get_redis_client
 from shared.db.requests.project import get_catalog_project
 from states import IdeaState
 from texts.projects import project_summary
-from valids import normalize_url, validate_project_url
+from valids import normalize_text, normalize_url, validate_project_url, validate_text
 from texts import ideas as t, common as c
 from keyboards.ideas import btn, kb, menu, card, preview_keyboard, navigation
 
@@ -47,20 +47,63 @@ async def edit(
 
 
 async def begin(
-    callback: CallbackQuery,
+    event: CallbackQuery | Message,
     state: FSMContext,
     kind: str,
     idea: int = 0,
     scope: str = "all",
+    from_main: bool = False,
 ) -> None:
-    """Запоминаем исходный раздел, чтобы при отмене вернуть ту же карточку."""
-    await state.set_data(dict(kind=kind, idea=idea, scope=scope, token=uuid4().hex))
-    first_step = {"idea": IdeaState.title, "note": IdeaState.body, "link": IdeaState.solution_name}
+    """Начинает создание идеи, дополнения или стороннего решения."""
+
+    # Определяем источник действия — Inline или Reply.
+    if isinstance(event, CallbackQuery):
+        await event.answer()
+        message = event.message
+    else:
+        message = event
+
+    # Сохраняем данные черновика и исходный раздел.
+    await state.set_data({
+        "kind": kind,
+        "idea": idea,
+        "scope": scope,
+        "token": uuid4().hex,
+        "from_main": from_main,
+    })
+
+    first_step = {
+        "idea": IdeaState.title,
+        "note": IdeaState.body,
+        "link": IdeaState.solution_name,
+    }
+
+    prompts = {
+        "idea": t.TITLE,
+        "note": t.NOTE,
+        "link": t.ASK_NAME,
+    }
+
     await state.set_state(first_step[kind])
 
-    await callback.answer()
-    prompt = {"idea": t.TITLE, "note": t.NOTE, "link": t.ASK_NAME}[kind]
-    await callback.message.answer(prompt, reply_markup=get_cancel_keyboard())
+    await message.answer(
+        prompts[kind],
+        reply_markup=get_cancel_keyboard(),
+    )
+
+
+@ideas_router.message(StateFilter(None), F.text == t.NEW)
+async def propose_idea(
+    message: Message,
+    state: FSMContext,
+    user: User,
+) -> None:
+    """Начинает подачу идеи из главного меню пользователя."""
+
+    if user.role != UserRole.USER:
+        return
+
+    await begin(message, state, "idea", from_main=True)
 
 
 def format_solution(body: str) -> str:
@@ -84,8 +127,16 @@ async def input_solution(message: Message, state: FSMContext, value: str) -> Non
     cancel_keyboard = get_cancel_keyboard()
 
     if step == IdeaState.solution_name.state or "solution_name" not in draft:
-        if not value or len(value) > 100 or "\n" in value:
-            return await message.answer(t.INVALID_NAME, reply_markup=cancel_keyboard)
+        value = normalize_text(value, capitalize_leading_ru=False, ensure_trailing_dot=False)
+        error_reason = validate_text(value, min_len=1, max_len=100)
+        if error_reason:
+            await message.answer(
+                c.INVALID_ANSWER.format(error_reason=error_reason),
+                parse_mode="HTML",
+                reply_markup=cancel_keyboard,
+            )
+            return
+
         await state.update_data(solution_name=value)
         await state.set_state(IdeaState.solution_url)
         return await message.answer(t.ASK_URL, reply_markup=cancel_keyboard)
@@ -106,13 +157,21 @@ async def input_solution(message: Message, state: FSMContext, value: str) -> Non
 
     name, url = draft["solution_name"], draft["solution_url"]
     limit = 1000 - len(name) - len(url) - 2
-    if not value or len(value) > limit:
-        return await message.answer(t.ASK_DESCRIPTION.format(limit), reply_markup=cancel_keyboard)
+    # Проверяем итоговый размер с учётом точки, добавленной при нормализации.
+    value = normalize_text(value)
+    error_reason = validate_text(value, min_len=1, max_len=limit)
+    if error_reason:
+        await message.answer(
+            c.INVALID_ANSWER.format(error_reason=error_reason),
+            parse_mode="HTML",
+            reply_markup=cancel_keyboard,
+        )
+        return
 
     await state.update_data(body=f"{name}\n{url}\n{value}")
     await state.set_state(IdeaState.preview)
     await message.answer(
-        t.LINK_CONFIRM + "\n\n" + t.solution_card(name, url, value),
+        t.LINK_CONFIRM + "\n\n" + t.solution_quote(t.solution_card(name, url, value)),
         parse_mode="HTML", disable_web_page_preview=True,
         reply_markup=preview_keyboard(draft["token"]),
     )
@@ -127,7 +186,14 @@ async def edit_draft(callback: CallbackQuery, state: FSMContext) -> None:
         return
 
     # При правке дополнения сохраняем идею и раздел для возврата по кнопке отмены.
-    await begin(callback, state, draft["kind"], draft.get("idea", 0), draft.get("scope", "all"))
+    await begin(
+        callback,
+        state,
+        draft["kind"],
+        draft.get("idea", 0),
+        draft.get("scope", "all"),
+        from_main=draft.get("from_main", False),
+    )
     with suppress(TelegramBadRequest):
         await callback.message.edit_reply_markup(reply_markup=None)
 
@@ -136,30 +202,42 @@ async def edit_draft(callback: CallbackQuery, state: FSMContext) -> None:
                                        IdeaState.solution_url, IdeaState.solution_description), F.text,
                       ~F.text.startswith("/"), F.text != c.BTN_CANCEL)
 async def input_text(message: Message, state: FSMContext) -> None:
+    """Проверяем текст до сохранения, чтобы автор и модератор видели одну версию."""
     data = await state.get_data()
-    value = message.text.strip()
     kind = data["kind"]
-    naming = await state.get_state() == IdeaState.title.state
-    if kind == "idea":
-        low, high = (3, 100) if naming else (10, 2000)
-        if len(value) < low:
-            return await message.answer(t.SHORT.format(low, len(value)), reply_markup=get_cancel_keyboard())
-        if len(value) > high:
-            return await message.answer(t.LONG.format(high, len(value)), reply_markup=get_cancel_keyboard())
-        if naming:
-            if "\n" in value:
-                return await message.answer(t.ONE_LINE, reply_markup=get_cancel_keyboard())
-            await state.update_data(title=value)
-            await state.set_state(IdeaState.body)
-            return await message.answer(t.BODY, reply_markup=get_cancel_keyboard())
-    if kind == "note" and not 3 <= len(value) <= 1000:
-        return await message.answer(t.NOTE, reply_markup=get_cancel_keyboard())
     if kind == "link":
-        return await input_solution(message, state, value)
+        return await input_solution(message, state, message.text.strip())
+
+    is_title = await state.get_state() == IdeaState.title.state
+    value = normalize_text(message.text)
+
+    if is_title:
+        minimum, maximum = 3, 100
+    else:
+        minimum, maximum = (10, 2000) if kind == "idea" else (3, 1000)
+
+    error_reason = validate_text(value, min_len=minimum, max_len=maximum)
+
+    if error_reason:
+        await message.answer(
+            c.INVALID_ANSWER.format(error_reason=error_reason),
+            parse_mode="HTML",
+            reply_markup=get_cancel_keyboard(),
+        )
+        return
+
+    if is_title:
+        await state.update_data(title=value)
+        await state.set_state(IdeaState.body)
+        await message.answer(t.BODY, reply_markup=get_cancel_keyboard())
+        return
 
     await state.update_data(body=value)
     await state.set_state(IdeaState.preview)
-    preview = t.idea_preview(data["title"], value) if kind == "idea" else t.preview(t.KINDS[kind], value)
+    if kind == "idea":
+        preview = t.idea_preview(data["title"], value)
+    else:
+        preview = t.NOTE_CONFIRM + "\n\n" + t.note_quote(value)
     await message.answer(preview, parse_mode="HTML", disable_web_page_preview=True,
                          reply_markup=preview_keyboard(data["token"]))
 
@@ -176,6 +254,14 @@ async def cancel_input(
     """Возвращаем основную клавиатуру и заново загружаем карточку после отмены."""
     draft = await state.get_data()
     await state.clear()
+
+    if draft.get("from_main"):
+        await message.answer(
+            c.CANCELLED,
+            reply_markup=get_main_keyboard_by_user_role(user),
+        )
+        return
+
     if draft.get("kind") not in ("note", "link"):
         await restore_menu(message, user, c.CANCELLED)
         return
@@ -196,20 +282,82 @@ async def cancel_input(
 
 
 @ideas_router.callback_query(IdeaState.preview, F.data.startswith("ideas:send:"))
-async def send(callback, state, db_session, user):
+async def send(
+    callback: CallbackQuery,
+    state: FSMContext,
+    db_session: AsyncSession,
+    user: User,
+) -> None:
+    """Сохраняет заявку и отправляет её на модерацию."""
+
     data = await state.get_data()
+
+    # Проверяем актуальность кнопки.
     if callback.data.split(":")[-1] != data["token"] or user.role == UserRole.NEW:
-        return await callback.answer(t.STALE)
+        await callback.answer(t.STALE)
+        return
+
+    # Сохраняем заявку в PostgreSQL.
     key = await repo.submit(db_session, user.id, data)
+
+    # Отправляем заявку в очередь модерации.
     if key:
-        await redis.lpush("public_admin_moder_queue", json.dumps(
-            dict(_type="exchange", kind=data["kind"], id=key)))
+        await redis.lpush(
+            "public_admin_moder_queue",
+            json.dumps({
+                "_type": "exchange",
+                "kind": data["kind"],
+                "id": key,
+            }),
+        )
+
     await state.clear()
     await callback.answer()
+
+    # Удаляем сообщение с предпросмотром.
     with suppress(TelegramBadRequest):
         await callback.message.delete()
+
+    # Если заявка не сохранилась.
+    if not key:
+        await restore_menu(callback.message, user, t.STALE)
+        return
+
+    # После отправки дополнения возвращаемся к исходной идее.
+    if data["kind"] == "note":
+        scope = data.get("scope", "all")
+
+        idea = await repo.page(
+            db_session,
+            scope,
+            user.id,
+            data["idea"],
+            "same",
+        )
+
+        if idea:
+            await callback.message.answer(
+                t.SENT,
+                reply_markup=get_main_keyboard_by_user_role(user),
+            )
+
+            body = t.card(idea)
+
+            if scope == "mine":
+                body += "\n" + t.STATUS[idea.status]
+
+            await callback.message.answer(
+                body,
+                reply_markup=card(idea, scope, user),
+                parse_mode="HTML",
+                disable_web_page_preview=True,
+            )
+            return
+
+    # После отправки идеи или решения возвращаемся в меню биржи.
     notice = t.SAVED_IDEA if data["kind"] == "idea" else t.SENT
-    await restore_menu(callback.message, user, notice if key else t.STALE)
+
+    await restore_menu(callback.message, user, notice)
 
 
 async def posts(
@@ -231,7 +379,7 @@ async def posts(
                 ORDER BY id LIMIT 1 OFFSET :offset
             """, idea=idea.id, offset=offset)
             if entry:
-                body = escape(entry.body)
+                body = t.note_quote(entry.body)
         else:
             option = await repo.solution_page(session, idea.id, offset)
             if option is None:
@@ -350,7 +498,10 @@ async def show_realized(
             return await callback.answer(t.STALE)
         solution = format_solution(post.body)
 
-    body = f"{t.preview(idea.title, idea.body)}\n\n{t.SOLUTION_HEADING}\n\n{solution}"
+    body = t.REALIZED_IDEA.format(
+        idea=t.preview(idea.title, idea.body),
+        solution=solution,
+    )
     await edit(callback, body, card(idea, "done", user))
 
 
@@ -465,7 +616,7 @@ async def browse(callback, state, db_session, user):
                 await q.answer()
                 # Reply и Inline нельзя прикрепить к одному сообщению Telegram.
                 await q.message.answer(t.LINK_CONFIRM, reply_markup=get_cancel_keyboard())
-                await q.message.answer(format_solution(body), parse_mode="HTML",
+                await q.message.answer(t.solution_quote(format_solution(body)), parse_mode="HTML",
                                        disable_web_page_preview=True, reply_markup=preview_keyboard(token))
                 return
             return await edit(q, t.preview(project.name, project.summ), kb(

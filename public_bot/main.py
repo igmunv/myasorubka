@@ -21,6 +21,7 @@ from handlers.ideas import ideas_router
 from handlers.catalog import catalog_router
 from handlers.chats import chats_router
 from handlers.projects import projects_router
+from handlers.developer.mentorship import mentorship_router
 
 from middlewares.db import DbSessionMiddleware
 from middlewares.welcome import WelcomeUserMiddleware
@@ -50,7 +51,7 @@ async def main():
 
     bot = create_bot(config.public_bot_token, proxy_url=config.proxy_url)
 
-    dp = Dispatcher(storage=storage)
+    dp = Dispatcher(storage=storage, events_isolation=storage.create_isolation())
 
     dp.update.middleware(DbSessionMiddleware())
     dp.update.middleware(WelcomeUserMiddleware())
@@ -61,9 +62,10 @@ async def main():
     
     dp.include_router(chats_router)
     dp.include_router(projects_router)
+    dp.include_router(mentorship_router)
+    dp.include_router(ideas_router)
 
     dp.include_router(settings_router)
-    dp.include_router(ideas_router)
     dp.include_router(catalog_router)
     dp.include_router(profile_router)
     

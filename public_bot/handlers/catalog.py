@@ -20,6 +20,10 @@ from shared.db.requests.project import get_projects_count, get_projects
 
 import texts.catalog as txt
 
+from keyboards.catalog import get_battles_keyboard, get_partners_keyboard
+
+from shared.db.requests.partner import get_active_partners
+
 
 catalog_router = Router()
 
@@ -51,6 +55,23 @@ async def handler_catalog(callback: types.CallbackQuery,  state: FSMContext, db_
     )
 
 
+@catalog_router.callback_query(
+    StateFilter(None),
+    F.data == "catalog:battles",
+)
+async def show_battles(callback: types.CallbackQuery) -> None:
+    """Открывает информационный раздел батлов."""
+
+    await callback.message.edit_text(
+        text=txt.BATTLES_TEXT,
+        reply_markup=get_battles_keyboard(),
+        parse_mode="HTML",
+        disable_web_page_preview=True,
+    )
+
+    await callback.answer()
+
+
 @catalog_router.callback_query(StateFilter(None), F.data == "catalog:hall_of_fame")
 async def cmd_hof(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
     winners = await get_battle_winners(db_session)
@@ -63,7 +84,11 @@ async def cmd_hof(callback: types.CallbackQuery, state: FSMContext, db_session: 
     current_project = winners[current_index]
     
     text = txt.hall_of_fame_project(current_project.project)
-    keyboard = get_halloffame_keyboard(current_index, len(winners))
+    keyboard = get_halloffame_keyboard(
+        current_index,
+        len(winners),
+        txt.BTN_BACK_TO_BATTLES,
+    )
     
     await callback.message.edit_text(
         text=text,
@@ -94,11 +119,40 @@ async def process_hof_pagination(callback: types.CallbackQuery, callback_data: H
     current_project = projects[target_index]
     
     text = txt.hall_of_fame_project(current_project.project)
-    keyboard = get_halloffame_keyboard(target_index, len(projects))
+    keyboard = get_halloffame_keyboard(
+        target_index,
+        len(projects),
+        txt.BTN_BACK_TO_BATTLES,
+    )
     
     await callback.message.edit_text(
         text=text,
         reply_markup=keyboard,
         parse_mode="HTML",
         disable_web_page_preview=True
+    )
+
+
+@catalog_router.callback_query(
+    StateFilter(None),
+    F.data == "catalog:partners",
+)
+async def cmd_partners(
+    callback: types.CallbackQuery,
+    db_session: AsyncSession,
+    user: User
+) -> None:
+    """Открывает раздел партнёров Мясорубки."""
+
+    await callback.answer()
+
+    partners = await get_active_partners(db_session)
+
+    text = txt.PARTNERS_TEXT if user.role == UserRole.USER else f"{txt.PARTNERS_TEXT}{txt.PARTNERS_TEXT_DEV_ADD}"
+
+    await callback.message.edit_text(
+        text=text,
+        reply_markup=get_partners_keyboard(partners),
+        parse_mode="HTML",
+        disable_web_page_preview=True,
     )

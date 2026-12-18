@@ -1,7 +1,7 @@
 import json
 from html import escape
 
-from aiogram import Router, F
+from aiogram import Bot, Router, F
 from aiogram.filters import StateFilter
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -23,7 +23,8 @@ class Rejection(StatesGroup):
     reason = State()
 
 
-async def moderation_form(bot, data):
+async def moderation_form(bot: Bot, data: dict) -> None:
+    """Отделяем исходную идею от предложения, оставляя адрес видимым модератору."""
     kind, key = data["kind"], data["id"]
     async with async_session_maker() as db:
         item = await db.get(Idea if kind == "idea" else IdeaPost, key)
@@ -33,7 +34,7 @@ async def moderation_form(bot, data):
         body = (f"{labels[kind]} №{key}\n\n"
                 f"<blockquote><b>{escape(idea.title)}</b>\n\n{escape(idea.body)}</blockquote>")
         if kind != "idea":
-            body += f"\n\n<b>{labels[kind]}</b>\n{escape(item.body)}"
+            body += f"\n\n<b>{labels[kind]}</b>\n\n<blockquote>{escape(item.body)}</blockquote>"
         buttons = [InlineKeyboardButton(text=name, callback_data=f"review:{kind}:{key}:{action}")
                    for name, action in [("✅ Принять", "open"), ("❌ Отклонить", "fail")]]
         await bot.send_message(config.admin_user_tg_id, body, parse_mode="HTML",
@@ -52,7 +53,19 @@ async def decide(db, kind, key, status, reason=""):
     item.status = IdeaStatus(status) if kind == "idea" else IdeaPostStatus(status)
     await db.commit()
     queue = get_redis_client()
-    data = dict(_type="exchange", event=status, idea_id=idea.id, user_id=item.author, title=idea.title, kind=kind, reason=reason)
+    data = {
+        "_type": "exchange",
+        "event": status,
+        "idea_id": idea.id,
+        "user_id": item.author,
+        "title": idea.title,
+        "kind": kind,
+        "reason": reason,
+    }
+
+    # Передаём текст дополнения для уведомления автора.
+    if kind == "note":
+        data["body"] = item.body
     await queue.lpush("admin_public_moder_queue", json.dumps(data))
     if kind != "idea" and status == "open" and item.author != idea.author:
         data.update(user_id=idea.author, event="updated")

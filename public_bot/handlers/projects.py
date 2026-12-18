@@ -36,9 +36,15 @@ projects_router.callback_query.filter(IsAllowedUser(), StateFilter(None))
 
 
 @projects_router.callback_query(F.data == "catalog:projects")
-async def cmd_projects(callback: CallbackQuery):
+async def cmd_projects(callback: CallbackQuery, user: User) -> None:
+    """Открывает меню проектов с учётом роли пользователя."""
+
     await callback.answer()
-    await callback.message.edit_text(txt.SELECT_PROJECTS_VIEW, reply_markup=get_projects_view_keyboard())
+
+    await callback.message.edit_text(
+        text=txt.SELECT_PROJECTS_VIEW,
+        reply_markup=get_projects_view_keyboard(user.role),
+    )
 
 
 @projects_router.callback_query(F.data.in_({"projects:current", "noop"}))
