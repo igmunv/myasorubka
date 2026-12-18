@@ -3,9 +3,13 @@ from shared.db.models.project import Project
 from aiogram import html
 
 
-def project_info(project: Project) -> str:
+from html import escape
+
+
+def project_summary(project: Project) -> str:
+    """Общая часть карточки для каталога и уведомлений биржи."""
     return (
-        f'<a href="{html.quote(project.link)}">'
+        f'<a href="{escape(project.link)}">'
         f'<b>{html.quote(project.name)} — {html.quote(project.subtitle)}</b>'
         f'</a>\n\n'
 
@@ -13,8 +17,14 @@ def project_info(project: Project) -> str:
         f"{html.quote(project.summ)}\n"
 
         f"🔥 {html.bold('Почему круто:')} "
-        f"{html.quote(project.uniq)}\n\n"
+        f"{html.quote(project.uniq)}"
+    )
 
+
+def project_info(project: Project) -> str:
+    """В каталоге дополнительно показываем категорию и подкатегорию."""
+    return (
+        f"{project_summary(project)}\n\n"
         f"{html.quote(project.category.name)} → \n"
         f"{html.quote(project.sub_category.name)}\n\n"
     )

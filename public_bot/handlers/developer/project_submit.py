@@ -1,3 +1,8 @@
+from shared.db.requests import ideas as exchange
+from shared.db.models.ideas import IdeaProject
+from keyboards.ideas import btn, kb, choices
+from texts import ideas as it
+
 import texts.common as common
 import texts.project_submit as txt
 
@@ -454,8 +459,61 @@ async def process_uniq(message: Message, state: FSMContext, db_session: AsyncSes
 
 
 @project_submit_router.callback_query(ProjectSubmitState.waiting_for_check, F.data == "confirm_yes")
-async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession, user: User):
+async def process_yes_check_confirm(
+    callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession, user: User,
+) -> None:
+    """Новая заявка и редактирование проходят один шаг выбора идеи."""
+    draft = await state.get_data()
+    editing_id = draft["project_id"] if draft["submit_type"] == "fix" else None
+    if await exchange.available(db_session, user.id, editing_id):
+        await state.set_state(ProjectSubmitState.idea)
+        await state.update_data(idea_prompt=callback.message.message_id)
+        await callback.message.edit_text(it.ASK, reply_markup=kb(
+            [btn(common.BTN_YES, "pickpage:0"), btn(common.BTN_NO, "pick:0")]))
+        return await callback.answer()
 
+    # Если автор уже закрыл идею, правка текста не должна стирать связь молча.
+    previous_idea = None
+    if editing_id is not None:
+        project = await db_session.get(Project, editing_id)
+        if project and project.user_id == user.id and project.status == ProjectStatus.READY:
+            binding = await db_session.get(IdeaProject, editing_id)
+            if binding:
+                previous_idea = binding.idea
+    await save_project(callback, state, db_session, user, previous_idea)
+
+
+@project_submit_router.callback_query(ProjectSubmitState.idea, F.data.startswith("ideas:pick"))
+async def choose_idea(
+    callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession, user: User,
+) -> None:
+    """При перелистывании и подтверждении применяем те же ограничения, что при входе."""
+    draft = await state.get_data()
+    editing_id = draft["project_id"] if draft["submit_type"] == "fix" else None
+    if draft.get("idea_prompt") != callback.message.message_id:
+        return await callback.answer(it.STALE)
+    _, action, number = callback.data.split(":")
+    number = int(number)
+    if action == "pickpage":
+        items = await exchange.available(db_session, user.id, editing_id)
+        markup = choices(items, "pick", number, btn(common.BTN_NO, "pick:0"))
+        await callback.message.edit_text(it.PICK if items else it.EMPTY, reply_markup=markup)
+        return await callback.answer()
+    if number:
+        if not await exchange.active(db_session, number) or number not in {
+                item.id for item in await exchange.available(db_session, user.id, editing_id)}:
+            return await callback.answer(it.STALE)
+    await save_project(callback, state, db_session, user, number or None)
+
+
+async def save_project(
+    callback: types.CallbackQuery,
+    state: FSMContext,
+    db_session: AsyncSession,
+    user: User,
+    idea_id: int | None,
+) -> None:
+    """Сохраняем проект и выбранную связь одной транзакцией."""
     user_project_count = await get_user_projects_count(db_session, user_id=callback.from_user.id)
 
     user_data = await state.get_data()
@@ -491,9 +549,10 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
 
         project_id = user_data["project_id"]
 
-        project = await db_session.get(Project, project_id)
+        project = await db_session.get(Project, project_id, with_for_update=True)
 
-        if not project or project.user_id != callback.from_user.id:
+        if (not project or project.user_id != callback.from_user.id
+                or project.status not in (ProjectStatus.FAIL, ProjectStatus.READY)):
             await state.clear()
             await callback.message.answer(txt.ERROR, reply_markup=get_main_keyboard_by_user_role(user))
             return
@@ -507,7 +566,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
         project.category_id = cat_id
         project.sub_category_id = scat_id
 
-        await db_session.commit()
+        await db_session.flush()
         
     elif submit_type == "new":
 
@@ -524,7 +583,7 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
         )
         db_session.add(project)
 
-        await db_session.commit()
+        await db_session.flush()
 
         await db_session.refresh(project)
 
@@ -536,6 +595,17 @@ async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMCon
         await callback.answer()
         return
 
+    # Ответ «Нет» должен снять старую связь до отправки заявки модератору.
+    binding = await db_session.get(IdeaProject, project_id)
+    if binding is not None:
+        if idea_id is None:
+            await db_session.delete(binding)
+        else:
+            binding.idea = idea_id
+    elif idea_id is not None:
+        db_session.add(IdeaProject(project=project_id, idea=idea_id))
+
+    await db_session.commit()
     await state.clear()
 
     payload = json.dumps({

@@ -1,3 +1,4 @@
+from texts.ideas import DESCRIPTION
 import html
 from shared.db.models.project import Project
 
@@ -31,3 +32,6 @@ def hall_of_fame_project(project: Project):
         f'💬 <b>О себе:</b> {html.escape(project.user.about)}\n'
         f'<b><a href="{html.escape(project.user.portfolio)}">🔗 Найти автора можно здесь</a></b>\n'
     )
+
+MAIN_CATALOG_USER_TEXT += DESCRIPTION
+MAIN_CATALOG_DEVELOPER_TEXT += DESCRIPTION

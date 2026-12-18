@@ -1,3 +1,6 @@
+from shared.db.conn import async_session_maker
+from shared.db.models.ideas import Idea, IdeaProject
+from handlers.ideas import moderation_form
 import asyncio
 import json
 
@@ -25,6 +28,10 @@ async def start_moderation_worker(bot: Bot):
 
                 _type = data["_type"]
 
+                if _type == "exchange":
+                    await moderation_form(bot, data)
+                    continue
+
                 if _type == "registration":
                 
                     user_id = data["user_id"]
@@ -46,8 +53,11 @@ async def start_moderation_worker(bot: Bot):
                     cat = data["cat"]
                     scat = data["scat"]
 
+                    async with async_session_maker() as db:
+                        binding = await db.get(IdeaProject, project_id)
+                        idea = await db.get(Idea, binding.idea) if binding else None
                     await send_project_approval_form(bot, ADMIN_CHAT_ID, user_id, project_id, 
-                                               link, name, subtitle, summ, uniq, cat, scat
+                                               link, name, subtitle, summ, uniq, cat, scat, idea
                                                )
 
         except Exception as e:

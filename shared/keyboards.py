@@ -95,6 +95,7 @@ def get_catalog_keyboard(user_role: UserRole) -> InlineKeyboardMarkup:
         
     builder.button(text="🏆 Зал славы", callback_data="catalog:hall_of_fame")
     builder.button(text="📦 Проекты", callback_data="catalog:projects")
+    builder.button(text="💡 Биржа идей", callback_data="ideas:home")
 
     if user_role == UserRole.DEVELOPER:
         builder.button(text="💬 Чаты", callback_data="catalog:chats")

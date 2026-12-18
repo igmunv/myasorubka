@@ -10,6 +10,7 @@ class RegistrationState(StatesGroup):
 
 
 class ProjectSubmitState(StatesGroup):
+    idea = State()
     waiting_for_start = State()
     waiting_for_category = State()
     waiting_for_category_confirm = State()
@@ -33,3 +34,12 @@ class ChatsFindState(StatesGroup):
     waiting_for_member_count = State()
     waiting_for_activity = State()
     viewing_results = State()
+
+
+class IdeaState(StatesGroup):
+    solution_name = State()
+    solution_url = State()
+    solution_description = State()
+    title = State()
+    body = State()
+    preview = State()

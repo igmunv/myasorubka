@@ -1,3 +1,4 @@
+from handlers.ideas import ideas_router
 import asyncio
 import logging
 
@@ -33,6 +34,7 @@ async def main():
 
     dp.update.middleware(DBSessionMiddleware())
 
+    dp.include_router(ideas_router)
     dp.include_router(moderation_router)
     dp.include_router(getters_router)
     dp.include_router(general_router)

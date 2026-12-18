@@ -33,7 +33,7 @@ async def send_user_reg_approval_form(bot: Bot, chat_id: int, user_id: int,
 async def send_project_approval_form(bot: Bot, chat_id: int, user_id: int, 
                                      project_id: int, link: str, name: str, 
                                      subtitle: str, summ: str, uniq: str, 
-                                     cat: str, scat: str
+                                     cat: str, scat: str, idea=None
                                      ):
 
     kb = InlineKeyboardMarkup(inline_keyboard=[
@@ -52,6 +52,8 @@ async def send_project_approval_form(bot: Bot, chat_id: int, user_id: int,
             f"<b>🔥 Почему круто: </b>{html.escape(uniq)}\n\n"
             f"📁 <b>Категория: </b>{html.escape(cat)}\n"
             f"🏷️ <b>Подкатегория: </b>{html.escape(scat)}\n"
+            + (f"\n💡 <b>Проверь соответствие идее №{idea.id}</b>\n"
+               f"{html.escape(idea.title)}\n{html.escape(idea.body)}" if idea else "")
         ),
         parse_mode="HTML",
         reply_markup=kb, 

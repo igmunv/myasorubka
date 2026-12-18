@@ -17,6 +17,7 @@ from handlers.developer.profile import profile_router
 from handlers.fallback import fallback_router
 from handlers.welcome import welcome_router
 from handlers.settings import settings_router
+from handlers.ideas import ideas_router
 from handlers.catalog import catalog_router
 from handlers.chats import chats_router
 from handlers.projects import projects_router
@@ -62,6 +63,7 @@ async def main():
     dp.include_router(projects_router)
 
     dp.include_router(settings_router)
+    dp.include_router(ideas_router)
     dp.include_router(catalog_router)
     dp.include_router(profile_router)
     

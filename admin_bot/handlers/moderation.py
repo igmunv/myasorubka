@@ -1,3 +1,4 @@
+from shared.db.models.ideas import Idea, IdeaProject
 from aiogram import Router, F
 from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
@@ -34,6 +35,7 @@ class IsAllowedUser(Filter):
 
 
 moderation_router.message.filter(IsAllowedUser())
+moderation_router.callback_query.filter(IsAllowedUser())
 
 
 @moderation_router.callback_query(F.data.startswith("mod_registration_"))
@@ -125,7 +127,9 @@ async def process_projsub_moderation_callback(callback: CallbackQuery, state: FS
     
     decision = "approved" if action == "mod_project_submit_approve" else "rejected"
 
-    project = await db_session.get(Project, project_id)
+    project = await db_session.get(Project, project_id, with_for_update=True)
+    if not project or project.user_id != user_id or project.status != ProjectStatus.WAIT:
+        return await callback.answer("Заявка уже обработана.")
     if project:
         project.status = ProjectStatus.READY if decision == "approved" else ProjectStatus.FAIL
         await db_session.commit()
@@ -142,6 +146,14 @@ async def process_projsub_moderation_callback(callback: CallbackQuery, state: FS
                 "reason": ""
             })
             await redis_client.lpush("admin_public_moder_queue", payload)
+
+            binding = await db_session.get(IdeaProject, project_id)
+            if binding:
+                idea = await db_session.get(Idea, binding.idea)
+                if idea and idea.status == "open":
+                    await redis_client.lpush("admin_public_moder_queue", json.dumps(dict(
+                        _type="exchange", event="project", user_id=idea.author, idea=idea.id, project_id=project.id,
+                        title=idea.title, name=project.name, link=project.link)))
 
             status_text = "✅ Одобрено" if decision == "approved" else "❌ Отклонено"
             await callback.message.edit_text(f"{callback.message.html_text}\n\n<b>Статус: {status_text}</b>", parse_mode="HTML", disable_web_page_preview=True)

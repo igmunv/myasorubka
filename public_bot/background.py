@@ -23,6 +23,10 @@ async def start_notification_worker(bot: Bot):
 
                 _type = data["_type"]
 
+                if _type == "exchange":
+                    await exchange_notification(bot, data)
+                    continue
+
                 if _type == "registration":
                 
                     user_id = data["user_id"]
@@ -77,3 +81,39 @@ async def start_notification_worker(bot: Bot):
         except Exception as e:
             print(f"Ошибка в воркере уведомлений: {e}")
             await asyncio.sleep(3)
+
+
+async def exchange_notification(bot, data):
+    from texts import ideas as t
+    from keyboards.ideas import btn, kb
+
+
+    event = data["event"]
+    title = html.escape(data["title"])
+    markup = None
+    if event == "project":
+        body = t.PUBLISHED.format(title, html.escape(data["name"]))
+        project_id = data.get("project_id")
+        if project_id is None:
+            # В событиях, отправленных до обновления админки, есть только ссылка.
+            from shared.db.conn import async_session_maker
+            from shared.db.requests.ideas import projects
+
+            async with async_session_maker() as session:
+                linked = await projects(session, data["idea"])
+                project_id = next((item.id for item in linked
+                                   if item.link == data["link"] and item.name == data["name"]), None)
+
+        if project_id is not None:
+            markup = kb([btn(t.VIEW, f"project:mine:{data['idea']}:{project_id}")])
+        else:
+            markup = kb([btn(t.BACK, f"same:mine:{data['idea']}")])
+    elif event == "fail" and data["kind"] == "idea":
+        body = t.declined(data.get("idea_id"), data["title"], data["reason"])
+    elif event in ("taken", "updated"):
+        body = (t.TAKEN_NOTICE if event == "taken" else t.UPDATED).format(title)
+    else:
+        body = f"{t.KINDS[data['kind']]} · {title}\n"
+        body += t.APPROVED if event == "open" else t.REJECTED + "\n" + html.escape(data["reason"])
+    await bot.send_message(data["user_id"], body, parse_mode="HTML", reply_markup=markup,
+                           disable_web_page_preview=True)
