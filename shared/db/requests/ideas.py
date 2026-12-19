@@ -4,6 +4,38 @@ from shared.db.models.project import Project, ProjectStatus
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
+# Один проект может быть и рекомендацией, и авторской реализацией.
+# UNION исключает повтор пары при подсчёте и листании.
+SOLUTION_PROJECTS = """(
+    SELECT idea, project FROM exchange_projects
+    UNION
+    SELECT idea, project FROM exchange_recommendations
+)"""
+
+
+async def recommend_project(db: AsyncSession, idea: int, project: int, uid: int) -> bool | None:
+    """None — недоступно, False — уже есть, True — создана новая связь."""
+    if not await active(db, idea):
+        return None
+    visible = await first(db, """
+        SELECT id FROM projects WHERE id=:project
+        AND status IN ('READY','ON_BATTLE','POST_BATTLE') FOR SHARE
+    """, project=project)
+    if not visible:
+        await db.rollback()
+        return None
+    added = await first(db, """
+        INSERT INTO exchange_recommendations(idea, project, suggested_by)
+        SELECT :idea, :project, :uid
+        WHERE NOT EXISTS (
+            SELECT 1 FROM exchange_projects WHERE idea=:idea AND project=:project
+        )
+        ON CONFLICT (idea, project) DO NOTHING RETURNING project
+    """, idea=idea, project=project, uid=uid)
+    await db.commit()
+    return added is not None
+
+
 async def first(db, sql, **params):
     return (await db.execute(text(sql), params)).first()
 
@@ -13,9 +45,9 @@ async def page(
 ) -> Row | None:
     """Нумеруем весь доступный раздел до применения курсора текущей карточки."""
     condition = {
-        "done": """i.status='closed' AND (
+        "done": f"""i.status='closed' AND (
             EXISTS (SELECT 1 FROM projects p
-                    JOIN exchange_projects binding ON binding.project=p.id
+                    JOIN {SOLUTION_PROJECTS} binding ON binding.project=p.id
                     WHERE p.id=i.selected AND binding.idea=i.id
                     AND p.status IN ('READY','ON_BATTLE','POST_BATTLE'))
             OR EXISTS (SELECT 1 FROM exchange_posts s WHERE s.id=i.selected_post
@@ -43,7 +75,7 @@ async def page(
         (SELECT count(*) FROM exchange_work WHERE idea=i.id) taken,
         (SELECT count(*) FROM exchange_posts WHERE idea=i.id AND kind='note' AND status='open') notes,
         (SELECT count(*) FROM exchange_posts WHERE idea=i.id AND kind='link' AND status='open')
-        + (SELECT count(*) FROM exchange_projects x JOIN projects p ON p.id=x.project
+        + (SELECT count(*) FROM {SOLUTION_PROJECTS} x JOIN projects p ON p.id=x.project
            WHERE x.idea=i.id AND p.status IN ('READY','ON_BATTLE','POST_BATTLE')) AS links
         FROM numbered JOIN exchange_ideas i USING (id)
         WHERE TRUE {bound} ORDER BY i.id {order} LIMIT 1
@@ -77,8 +109,8 @@ async def submit(db, uid, data):
 
 
 async def projects(db, idea):
-    return (await db.execute(text("""
-        SELECT p.id,p.name,p.link FROM exchange_projects x JOIN projects p ON p.id=x.project
+    return (await db.execute(text(f"""
+        SELECT p.id,p.name,p.link FROM {SOLUTION_PROJECTS} x JOIN projects p ON p.id=x.project
         WHERE x.idea=:i AND p.status IN ('READY','ON_BATTLE','POST_BATTLE')
         ORDER BY p.id DESC"""), dict(i=idea))).all()
 
@@ -123,26 +155,22 @@ async def approved_implementation(
     session: AsyncSession, idea_id: int, project_id: int,
 ) -> Project | None:
     """Проверяем актуальную привязку и видимость проекта при открытии уведомления."""
-    query = (
-        select(Project)
-        .join(IdeaProject, IdeaProject.project == Project.id)
-        .where(
-            IdeaProject.idea == idea_id,
-            Project.id == project_id,
-            Project.status.in_((ProjectStatus.READY, ProjectStatus.ON_BATTLE, ProjectStatus.POST_BATTLE)),
-        )
-    )
-    return await session.scalar(query)
+    linked = await first(session, f"""
+        SELECT p.id FROM {SOLUTION_PROJECTS} x JOIN projects p ON p.id=x.project
+        WHERE x.idea=:idea AND p.id=:project
+          AND p.status IN ('READY','ON_BATTLE','POST_BATTLE')
+    """, idea=idea_id, project=project_id)
+    return await session.get(Project, project_id, populate_existing=True) if linked else None
 
 
 async def solution_page(
     session: AsyncSession, idea_id: int, offset: int, exclude_project: int = 0,
 ) -> Row | None:
     """Одна страница выбора. Вариант из уведомления уже доступен отдельной кнопкой."""
-    return await first(session, """
+    return await first(session, f"""
         WITH options AS (
             SELECT p.id, 'project' AS kind, NULL::text AS body
-            FROM exchange_projects x JOIN projects p ON p.id=x.project
+            FROM {SOLUTION_PROJECTS} x JOIN projects p ON p.id=x.project
             WHERE x.idea=:idea AND p.id != :excluded
               AND p.status IN ('READY','ON_BATTLE','POST_BATTLE')
             UNION ALL

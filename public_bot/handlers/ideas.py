@@ -664,19 +664,22 @@ async def browse(callback, state, db_session, user):
             if action == "select":
                 if project.id != int(args[3]):
                     return await q.answer(t.STALE)
-                token = uuid4().hex
-                body = f"{project.name} — {project.subtitle}\n{project.link}\n{project.summ}"
-                if len(body) > 1000:
-                    return await q.answer(t.LONG.format(1000, len(body)), show_alert=True)
-                await state.set_data(dict(kind="link", idea=row.id, scope=scope, token=token, body=body))
-                await state.set_state(IdeaState.preview)
-                await q.answer()
-                # Reply и Inline нельзя прикрепить к одному сообщению Telegram.
-                await q.message.answer(t.LINK_CONFIRM, reply_markup=get_cancel_keyboard())
-                await q.message.answer(t.solution_quote(format_solution(body)), parse_mode="HTML",
-                                       disable_web_page_preview=True, reply_markup=preview_keyboard(token))
-                return
-            return await edit(q, t.preview(project.name, project.summ), kb(
+                added = await repo.recommend_project(db, row.id, project.id, user.id)
+                if added is None:
+                    return await q.answer(t.STALE)
+                if added and row.author != user.id:
+                    await redis.lpush("admin_public_moder_queue", json.dumps(dict(
+                        _type="exchange", event="catalog_solution", user_id=row.author,
+                        title=row.title, idea=row.id, project_id=project.id, name=project.name,
+                    )))
+                actions = []
+                if row.author == user.id:
+                    actions.append([btn(t.USE_PROJECT, f"finish:mine:{row.id}:{project.id}")])
+                return await edit(q, project_summary(project), kb(
+                    *actions, [btn(t.SOLUTION, f"link:{key}:0")],
+                    [btn(t.BACK, f"same:{key}")],
+                ), t.PROJECT_ADDED if added else t.PROJECT_EXISTS)
+            return await edit(q, project_summary(project), kb(
                 [btn(t.SELECT, f"select:{key}:{index}:{project.id}")],
                 navigation(f"catalog:{key}:{(index-1)%total}", index+1, total,
                            f"catalog:{key}:{(index+1)%total}"),

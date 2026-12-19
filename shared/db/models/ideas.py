@@ -89,3 +89,11 @@ class IdeaProject(Base):
     __tablename__ = "exchange_projects"
     project = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
     idea = Column(Integer, ForeignKey("exchange_ideas.id", ondelete="CASCADE"), nullable=False, index=True)
+
+
+class IdeaRecommendation(Base):
+    """Проект из каталога, предложенный как решение пользователем биржи."""
+    __tablename__ = "exchange_recommendations"
+    idea = idea_id()
+    project = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True, index=True)
+    suggested_by = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))

@@ -92,7 +92,10 @@ async def exchange_notification(bot, data):
     event = data["event"]
     title = html.escape(data["title"])
     markup = None
-    if event == "project":
+    if event == "catalog_solution":
+        body = t.NEW_SOLUTION.format(title=title, project=html.escape(data["name"]))
+        markup = kb([btn(t.VIEW_SOLUTION, f"project:mine:{data['idea']}:{data['project_id']}")])
+    elif event == "project":
         body = t.PUBLISHED.format(title, html.escape(data["name"]))
         project_id = data.get("project_id")
         if project_id is None:
