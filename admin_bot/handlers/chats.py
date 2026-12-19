@@ -163,10 +163,14 @@ async def categories(q, state, items, selected, page):
         nav.append(button("▶️", "next"))
     if nav:
         rows.append(nav)
-    rows.append([button(f"Готово ({len(selected)})", "done")])
+    if len(selected) == len(items):
+        rows.append([button("❌ Снять все", "clear")])
+    else:
+        rows.append([button("✅ Выбрать все", "all")])
+    rows.append([button(f"Готово ({len(selected)} из {len(items)})", "done")])
     await q.message.edit_text(
         f"7️⃣ <b>Выбери категории чата</b> · {page + 1}/{last + 1}\n\n"
-        "Можно выбрать несколько. Повторное нажатие снимает отметку.",
+        "«Выбрать все» отмечает категории на всех страницах. Нажми на категорию, чтобы снять или поставить отметку.",
         reply_markup=keyboard(rows),
     )
     await state.update_data(selected=selected, page=page)
@@ -228,6 +232,10 @@ async def choose(callback: CallbackQuery, state: FSMContext, db_session: AsyncSe
             page -= 1
         elif action == "next" and (page + 1) * PAGE < len(items):
             page += 1
+        elif action == "all" and len(selected) < len(items):
+            selected = [cat.id for cat in items]
+        elif action == "clear" and selected:
+            selected = []
         elif action == "done":
             if not selected or selected != data["selected"]:
                 return await q.answer("Проверь выбор категорий.", show_alert=True)

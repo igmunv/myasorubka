@@ -43,7 +43,8 @@ CHAT_CARD = (
     "👥 <b>Участников:</b> {members_count}\n"
     "{activity_emoji} <b>Активность:</b> {activity}\n"
     "🌐 <b>Язык:</b> {language}\n"
-    "📢 <b>Самореклама:</b> {promo}"
+    "📢 <b>Самореклама:</b> {promo}\n\n"
+    "📅 <i>Последняя проверка: {last_checked_at}</i>"
 )
 
 
@@ -102,4 +103,5 @@ def chat_info(chat) -> str:
         activity=ACTIVITY[level],
         language=escape(chat.language),
         promo=PROMO_ALLOWED if chat.self_promo_allowed else PROMO_FORBIDDEN,
+        last_checked_at=chat.last_checked_at.strftime("%d.%m.%y"),
     )
