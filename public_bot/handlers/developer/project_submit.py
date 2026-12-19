@@ -18,6 +18,8 @@ from aiogram.types import Message
 from aiogram.filters import StateFilter, Filter
 import html
 
+from shared.keyboards import get_understood_keyboard
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from states import ProjectSubmitState
@@ -85,7 +87,22 @@ async def cmd_cancel(message: Message, state: FSMContext, user: User):
             parse_mode="HTML",
             reply_markup=get_main_keyboard_by_user_role(user)
         )
-        
+
+
+@project_submit_router.message(ProjectSubmitState.waiting_for_intro)
+async def fallback_waiting_for_intro(message: Message):
+    await message.answer(
+        txt.WAITING_FOR_INTRO,
+        parse_mode="HTML"
+    )
+
+
+@project_submit_router.message(ProjectSubmitState.waiting_for_start)
+async def fallback_waiting_for_start(message: Message):
+    await message.answer(
+        txt.WAITING_FOR_START,
+        parse_mode="HTML"
+    )   
 
 
 @project_submit_router.message(StateFilter(None), F.text == common.BTN_SUBMIT_PROJECT)
@@ -104,21 +121,19 @@ async def cmd_send_project(message: Message, state: FSMContext, db_session: Asyn
             )
 
         else:
-            await state.set_state(ProjectSubmitState.waiting_for_start)
-
+            await state.set_state(ProjectSubmitState.waiting_for_intro)
             await state.update_data(submit_type="new")
 
             await message.answer(
-                txt.INTRO.format(slots=3 - user_project_count),
+                common.CANCEL_HINT,
                 parse_mode="HTML",
                 reply_markup=get_cancel_keyboard()
             )
 
             await message.answer(
-                txt.NOTICE,
+                txt.INTRO.format(slots=3 - user_project_count),
                 parse_mode="HTML",
-                reply_markup=get_go_keyboard(),
-                disable_web_page_preview=True
+                reply_markup=get_understood_keyboard()
             )
 
     elif user.status == UserStatus.WAIT:
@@ -142,6 +157,29 @@ async def cmd_send_project(message: Message, state: FSMContext, db_session: Asyn
             parse_mode="HTML",
             reply_markup=get_registration_button()
         )
+
+
+@project_submit_router.callback_query(
+    ProjectSubmitState.waiting_for_intro,
+    F.data == "project_intro_confirm"
+)
+async def process_intro_confirm(
+    callback: types.CallbackQuery,
+    state: FSMContext
+):
+    await state.set_state(ProjectSubmitState.waiting_for_start)
+
+    await callback.message.edit_reply_markup(reply_markup=None)
+
+    await callback.message.answer(
+        txt.NOTICE,
+        parse_mode="HTML",
+        reply_markup=get_go_keyboard(),
+        disable_web_page_preview=True
+    )
+
+    await callback.answer()
+
 
 
 @project_submit_router.callback_query(ProjectSubmitState.waiting_for_start, F.data == "go")

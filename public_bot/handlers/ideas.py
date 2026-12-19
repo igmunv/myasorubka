@@ -223,7 +223,12 @@ async def input_text(message: Message, state: FSMContext) -> None:
     else:
         minimum, maximum = (10, 2000) if kind == "idea" else (3, 1000)
 
-    error_reason = validate_text(value, min_len=minimum, max_len=maximum)
+    error_reason = validate_text(
+        value,
+        min_len=minimum,
+        max_len=maximum,
+        forbid_special_chars=not (kind == "idea" and not is_title),
+    )
 
     if error_reason:
         await message.answer(
@@ -588,6 +593,43 @@ async def browse(callback, state, db_session, user):
     if action not in ("prev", "next", "same", "all", "mine", "work"):
         if row.status != "open":
             return await q.answer(t.STALE)
+        # Просмотр предложенного решения из уведомления.
+        if action == "solution" and scope == "mine":
+
+            post = await db.get(IdeaPost, extra)
+
+            if (
+                not post
+                or post.idea != row.id
+                or post.kind != "link"
+                or post.status != "open"
+                or row.author != user.id
+            ):
+                return await q.answer(t.SOLUTION_UNAVAILABLE)
+
+            body = t.SOLUTION_PREVIEW.format(
+                title=escape(row.title),
+                solution=format_solution(post.body),
+            )
+
+            return await edit(
+                q,
+                body,
+                kb(
+                    [
+                        btn(
+                            t.MARK_REALIZED,
+                            f"resolve:mine:{row.id}:{post.id}"
+                        )
+                    ],
+                    [
+                        btn(
+                            t.BACK,
+                            f"same:mine:{row.id}"
+                        )
+                    ],
+                )
+            )
         if action == "project" and scope == "mine":
             # Выборка mine уже ограничена идеями автора уведомления.
             project = await repo.approved_implementation(db, row.id, extra)

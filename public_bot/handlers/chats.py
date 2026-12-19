@@ -451,7 +451,7 @@ async def random_chat(
             txt.RANDOM_CHAT_NO_MORE
             if exclude_chat_id is not None
             else txt.RANDOM_CHAT_EMPTY,
-            show_alert=True
+            show_alert=False
         )
         return
 

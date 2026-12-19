@@ -134,9 +134,59 @@ async def exchange_notification(bot, data):
             data["reason"],
         )
 
+        # Уведомление об отклонении дополнения.
+    elif event == "fail" and data["kind"] == "note" and data.get("body"):
+        body = t.NOTE_REJECTED.format(
+            idea_id=data["idea_id"],
+            note=t.note_quote(data["body"]),
+            reason=html.escape(data["reason"]),
+        )
+
+    # Уведомление об отклонении решения.
+    elif event == "fail" and data["kind"] == "link" and data.get("body"):
+        from handlers.ideas import format_solution
+
+        body = t.SOLUTION_REJECTED.format(
+            idea_id=data["idea_id"],
+            solution=t.solution_quote(format_solution(data["body"])),
+            reason=html.escape(data["reason"]),
+        )
+
     # Уведомление автору идеи о новом решении.
     elif event == "updated" and data["kind"] == "link":
-        body = t.NEW_SOLUTION.format(title)
+        from valids import validate_project_url
+
+        fields = data.get("body", "").split("\n", 2)
+        project = "новый проект"
+
+        if len(fields) >= 2:
+            name, link = fields[:2]
+
+            if not validate_project_url(link, max_len=1000):
+                project = (
+                    f'<a href="{html.escape(link)}">'
+                    f'{html.escape(name)}</a>'
+                )
+
+        body = t.NEW_SOLUTION.format(
+            project=project,
+            title=title,
+        )
+
+        idea_id = data["idea_id"]
+        post_id = data.get("post_id")
+
+        if post_id is not None:
+            markup = kb([
+                btn(
+                    t.VIEW_SOLUTION,
+                    f"solution:mine:{idea_id}:{post_id}"
+                )
+            ])
+        else:
+            markup = kb([
+                btn(t.BACK, f"same:mine:{idea_id}")
+            ])
 
     # Уведомление о новом разработчике.
     elif event == "taken":
@@ -148,6 +198,9 @@ async def exchange_notification(bot, data):
             title,
             html.escape(data["body"])
         )
+
+    elif event == "open" and data["kind"] == "idea":
+        body = t.IDEA_APPROVED.format(title)
 
     else:
         body = f"{t.KINDS[data['kind']]} · {title}\n"

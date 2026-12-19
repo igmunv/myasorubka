@@ -11,6 +11,7 @@ class RegistrationState(StatesGroup):
 
 class ProjectSubmitState(StatesGroup):
     idea = State()
+    waiting_for_intro = State()
     waiting_for_start = State()
     waiting_for_category = State()
     waiting_for_category_confirm = State()

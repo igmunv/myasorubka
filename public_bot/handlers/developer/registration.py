@@ -122,6 +122,15 @@ async def process_go_reg_or_edit(callback: types.CallbackQuery, state: FSMContex
     await callback.answer()
 
 
+@registration_router.message(RegistrationState.waiting_for_start)
+async def fallback_waiting_for_start(message: Message):
+    await message.answer(
+        txt.WAITING_FOR_START,
+        parse_mode="HTML",
+        reply_markup=get_go_keyboard()
+    )
+
+
 @registration_router.callback_query(StateFilter(None), F.data == "retry_registration")
 async def process_retry_registration(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession, user: User):
     

@@ -107,6 +107,7 @@ async def decide(db, kind, key, status, reason=""):
     # Передаём текст дополнения для уведомления автора.
     if kind in ("note", "link"):
         data["body"] = item.body
+        data["post_id"] = item.id
     await queue.lpush("admin_public_moder_queue", json.dumps(data))
     if kind != "idea" and status == "open" and item.author != idea.author:
         data.update(user_id=idea.author, event="updated")

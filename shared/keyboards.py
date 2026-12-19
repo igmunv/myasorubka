@@ -74,6 +74,17 @@ def get_main_developer_keyboard() -> ReplyKeyboardMarkup:
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
 
 
+def get_understood_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+
+    builder.button(
+        text="Понял",
+        callback_data="project_intro_confirm"
+    )
+
+    return builder.as_markup()
+
+
 def get_main_user_keyboard() -> ReplyKeyboardMarkup:
     """Возвращает главную клавиатуру пользователя."""
 

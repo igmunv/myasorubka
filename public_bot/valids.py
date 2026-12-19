@@ -31,10 +31,17 @@ def normalize_text(text: str, capitalize_leading_ru: bool = True, ensure_trailin
     return cleaned
 
 
-def validate_text(text: str, min_len: int, max_len: int,forbid_links: bool = True, forbid_emoji: bool = True,) -> str | None:
+def validate_text(
+    text: str,
+    min_len: int,
+    max_len: int,
+    forbid_links: bool = True,
+    forbid_emoji: bool = True,
+    forbid_special_chars: bool = True,
+) -> str | None:
     """
-        Возвращает текст причины отказа для шаблона '❗️ Не могу принять ответ: {reason}\n\nПопробуй ещё раз:'
-        или None, если текст прошёл проверку.
+    Возвращает причину отказа или None,
+    если текст прошёл проверку.
     """
 
     if "\n" in text:
@@ -49,14 +56,14 @@ def validate_text(text: str, min_len: int, max_len: int,forbid_links: bool = Tru
     if not HAS_ALNUM_RE.search(text):
         return txt.LETTERS_REQUIRED
 
-    if FORBIDDEN_CHARS_RE.search(text):
+    if forbid_special_chars and FORBIDDEN_CHARS_RE.search(text):
         return txt.INVALID_CHARACTERS
 
     if len(text) < min_len:
         return txt.TOO_SHORT.format(min_len=min_len, length=len(text))
 
     if len(text) > max_len:
-        return txt.TOO_LONG.format(max_len=max_len, length=len(text)) 
+        return txt.TOO_LONG.format(max_len=max_len, length=len(text))
 
     return None
 

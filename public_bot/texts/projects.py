@@ -30,14 +30,14 @@ def project_info(project: Project) -> str:
     )
 
 PROJECTS_EMPTY = (
-    "Проектов пока что нет..."
+    "😕 Проектов пока что нет..."
 )
 
 SELECT_PROJECTS_VIEW = "📦 <b>Выбери способ просмотра проектов</b>"
 FIND_PROJECT_SELECT_CATEGORY = "Выбери категорию проекта."
 FIND_PROJECT_SELECT_SUBCATEGORY = f"Выбери подкатегорию или нажми «{common.BTN_ANY}», чтобы увидеть все проекты категории."
-PROJECT_CATEGORIES_EMPTY = "Категорий пока нет."
-PROJECTS_NOT_FOUND = "По этим условиям проектов пока нет."
+PROJECT_CATEGORIES_EMPTY = "😕 Категорий пока нет."
+PROJECTS_NOT_FOUND = "😕 По этим условиям проектов пока нет."
 BTN_FIND_PROJECT = "🔍 Найти"
 BTN_ALL_PROJECTS = "📦 Все"
 BTN_MY_PROJECTS = "🫵 Мои"
@@ -54,4 +54,4 @@ PAGE_COUNTER = common.PAGE_COUNTER
 
 RANDOM_PROJECT_EMPTY = PROJECTS_EMPTY
 
-RANDOM_PROJECT_NO_MORE = "Других проектов пока нет..."
+RANDOM_PROJECT_NO_MORE = "😕 Других проектов пока нет..."
