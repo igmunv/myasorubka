@@ -441,15 +441,24 @@ async def show_closing_options(
     ))
 
 
+def solution_sources(key: str) -> list:
+    return [
+        [btn(t.CATALOG, f"catalog:{key}:0")],
+        [btn(t.EXTERNAL, f"external:{key}")],
+    ]
+
+
 async def show_solution_option(
     callback: CallbackQuery, session: AsyncSession, idea: Row, excluded: int, offset: int,
 ) -> None:
     """Показываем решение целиком до того, как автор закроет идею."""
     option = await repo.solution_page(session, idea.id, offset, excluded)
-    if not option:
-        return await callback.answer(t.NO_SOLUTIONS, show_alert=True)
-
     key = f"mine:{idea.id}"
+    back = btn(t.RETURN_OPTIONS, f"close:{key}:{excluded}")
+    if not option:
+        return await edit(callback, t.SOURCE + "\n\n" + t.CLOSE_SOLUTION_HINT,
+                          kb(*solution_sources(key), [back]))
+
     if option.kind == "project":
         project = await repo.approved_implementation(session, idea.id, option.id)
         if not project:
@@ -466,7 +475,7 @@ async def show_solution_option(
         f"{prefix}:{(offset + 1) % option.total}",
     )
     await edit(callback, body, kb(
-        [confirm], controls, [btn(t.RETURN_OPTIONS, f"close:{key}:{excluded}")],
+        [confirm], controls, *solution_sources(key), [back],
     ))
 
 
@@ -645,8 +654,7 @@ async def browse(callback, state, db_session, user):
         if action == "addnote":
             return await begin(q, state, "note", row.id, scope)
         if action == "addlink":
-            return await edit(q, t.SOURCE, kb([btn(t.CATALOG, f"catalog:{key}:0")],
-                [btn(t.EXTERNAL, f"external:{key}")], [btn(t.BACK, f"same:{key}")]))
+            return await edit(q, t.SOURCE, kb(*solution_sources(key), [btn(t.BACK, f"same:{key}")]))
         if action == "external":
             return await begin(q, state, "link", row.id, scope)
         if action in ("catalog", "select"):
