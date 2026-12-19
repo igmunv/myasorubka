@@ -1,4 +1,5 @@
 from typing import Optional
+from shared.db.requests.project_edits import duplicate_link
 
 from sqlalchemy import desc, func, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,6 +61,8 @@ async def create_new_project(
     uniq: str
 ):
 
+    if await duplicate_link(session, link, reserve=True):
+        raise ValueError("Проект с такой ссылкой уже есть")
     new_project = Project(
         name=name,
         link=link,
@@ -92,10 +95,11 @@ async def update_project(
     status: Optional[ProjectStatus] = None,
 ) -> Optional[Project]:
 
-    project = await session.get(Project, project_id)
-    
-    if not project:
-        return None  # Проект не найден
+    project = await session.get(Project, project_id, with_for_update=True, populate_existing=True)
+    if not project or project.status not in (ProjectStatus.READY, ProjectStatus.FAIL):
+        return None
+    if await duplicate_link(session, link or project.link, project_id, reserve=True):
+        raise ValueError("Проект с такой ссылкой уже есть")
     
     if name is not None:
         project.name = name
@@ -131,7 +135,7 @@ async def get_user_projects(session: AsyncSession, user_id: int) -> list[Project
     stmt = (
         select(Project)
         .where(Project.user_id == user_id)
-        .where(Project.status != ProjectStatus.POST_BATTLE)
+        .order_by(Project.id.desc())
     )
     result = await session.execute(stmt)
     return result.scalars().all()
@@ -160,7 +164,7 @@ async def get_projects_ready_battle(session: AsyncSession) -> list[Project]:
             selectinload(Project.sub_category)
             )
         .where(
-            Project.status == ProjectStatus.READY
+            Project.status == ProjectStatus.READY, ~Project.battle_links.any()
         )
     )
     result = await session.execute(stmt)
@@ -175,7 +179,7 @@ async def get_next_waiting_project(session: AsyncSession) -> Optional[Project]:
             selectinload(Project.category),
             selectinload(Project.sub_category),
         )
-        .where(Project.status == ProjectStatus.WAIT)
+        .where(Project.awaiting_review())
         .order_by(Project.created_at.asc(), Project.id.asc())
         .limit(1)
     )

@@ -60,10 +60,11 @@ async def start_notification_worker(bot: Bot):
 
                     project_info = txt.PROJECT_LINK.format(project_link=html.escape(project_link), project_name=html.escape(project_name))
 
+                    edited = data.get("post_battle_edit")
                     if decision == "approved":
                         await bot.send_message(
                             user_id,
-                            txt.PROJECT_APPROVED.format(project_info=project_info),
+                            (txt.EDIT_APPROVED if edited else txt.PROJECT_APPROVED).format(project_info=project_info),
                             parse_mode="HTML",
                             reply_markup=get_my_projects_button(),
                             disable_web_page_preview=True
@@ -72,7 +73,7 @@ async def start_notification_worker(bot: Bot):
                     else:
                         await bot.send_message(
                             user_id,
-                            txt.PROJECT_REJECTED.format(project_info=project_info, reason=html.escape(reason)),
+                            (txt.EDIT_REJECTED if edited else txt.PROJECT_REJECTED).format(project_info=project_info, reason=html.escape(reason)),
                             parse_mode="HTML",
                             reply_markup=get_fix_project_button(project_id=project_id),
                             disable_web_page_preview=True
@@ -109,17 +110,51 @@ async def exchange_notification(bot, data):
         else:
             markup = kb([btn(t.BACK, f"same:mine:{data['idea']}")])
     # Уведомление об одобрении дополнения.
+        # Уведомление об одобрении дополнения.
     elif event == "open" and data["kind"] == "note" and data.get("body"):
         body = t.NOTE_APPROVED.format(
             idea_id=data["idea_id"],
             note=t.note_quote(data["body"]),
         )
+
+    # Уведомление об одобрении решения.
+    elif event == "open" and data["kind"] == "link" and data.get("body"):
+        from handlers.ideas import format_solution
+
+        body = t.SOLUTION_APPROVED.format(
+            idea_id=data["idea_id"],
+            solution=t.solution_quote(format_solution(data["body"])),
+        )
+
+    # Уведомление об отклонении идеи.
     elif event == "fail" and data["kind"] == "idea":
-        body = t.declined(data.get("idea_id"), data["title"], data["reason"])
-    elif event in ("taken", "updated"):
-        body = (t.TAKEN_NOTICE if event == "taken" else t.UPDATED).format(title)
+        body = t.declined(
+            data.get("idea_id"),
+            data["title"],
+            data["reason"],
+        )
+
+    # Уведомление автору идеи о новом решении.
+    elif event == "updated" and data["kind"] == "link":
+        body = t.NEW_SOLUTION.format(title)
+
+    # Уведомление о новом разработчике.
+    elif event == "taken":
+        body = t.TAKEN_NOTICE.format(title)
+
+    # Уведомление автору идеи о новом дополнении.
+    elif event == "updated" and data["kind"] == "note":
+        body = t.UPDATED.format(
+            title,
+            html.escape(data["body"])
+        )
+
     else:
         body = f"{t.KINDS[data['kind']]} · {title}\n"
-        body += t.APPROVED if event == "open" else t.REJECTED + "\n" + html.escape(data["reason"])
+        body += (
+            t.APPROVED
+            if event == "open"
+            else t.REJECTED + "\n" + html.escape(data["reason"])
+        )
     await bot.send_message(data["user_id"], body, parse_mode="HTML", reply_markup=markup,
                            disable_web_page_preview=True)

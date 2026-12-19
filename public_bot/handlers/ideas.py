@@ -28,6 +28,13 @@ ideas_router = Router()
 redis = get_redis_client()
 
 
+def get_ideas_intro(user: User) -> str:
+    if user.role == UserRole.DEVELOPER:
+        return t.INTRO_DEVELOPER
+
+    return t.INTRO_USER
+
+
 async def edit(
     q: CallbackQuery,
     body: str,
@@ -244,7 +251,7 @@ async def input_text(message: Message, state: FSMContext) -> None:
 
 async def restore_menu(message, user, notice):
     await message.answer(notice, reply_markup=get_main_keyboard_by_user_role(user))
-    await message.answer(t.INTRO, parse_mode="HTML", reply_markup=menu(user))
+    await message.answer(get_ideas_intro(user), parse_mode="HTML", reply_markup=menu(user))
 
 
 @ideas_router.message(StateFilter(IdeaState), F.text == c.BTN_CANCEL)
@@ -544,7 +551,7 @@ async def handle_leave(
         current = await repo.page(db_session, scope, user.id, idea.id, "same")
 
     if current is None:
-        await edit(callback, t.INTRO, menu(user), t.LEFT)
+        await edit(callback, get_ideas_intro(user), menu(user), t.LEFT)
         return
 
     body = t.card(current)
@@ -562,7 +569,7 @@ async def browse(callback, state, db_session, user):
     if action == "counter":
         return await q.answer()
     if action == "home":
-        return await edit(q, t.INTRO, menu(user))
+        return await edit(q, get_ideas_intro(user), menu(user))
     if action == "new":
         return await begin(q, state, "idea")
     scope = args[0] if args else action

@@ -24,22 +24,63 @@ class Rejection(StatesGroup):
 
 
 async def moderation_form(bot: Bot, data: dict) -> None:
-    """Отделяем исходную идею от предложения, оставляя адрес видимым модератору."""
     kind, key = data["kind"], data["id"]
+
     async with async_session_maker() as db:
         item = await db.get(Idea if kind == "idea" else IdeaPost, key)
+
         if not item or item.status != "wait":
             return
+
         idea = item if kind == "idea" else await db.get(Idea, item.idea)
-        body = (f"{labels[kind]} №{key}\n\n"
-                f"<blockquote><b>{escape(idea.title)}</b>\n\n{escape(idea.body)}</blockquote>")
-        if kind != "idea":
-            body += f"\n\n<b>{labels[kind]}</b>\n\n<blockquote>{escape(item.body)}</blockquote>"
-        buttons = [InlineKeyboardButton(text=name, callback_data=f"review:{kind}:{key}:{action}")
-                   for name, action in [("✅ Принять", "open"), ("❌ Отклонить", "fail")]]
-        await bot.send_message(config.admin_user_tg_id, body, parse_mode="HTML",
-                               reply_markup=InlineKeyboardMarkup(inline_keyboard=[buttons]),
-                               disable_web_page_preview=True)
+
+        idea_text = (
+            f"<blockquote>"
+            f"<b>{escape(idea.title)}</b>\n\n"
+            f"{escape(idea.body)}"
+            f"</blockquote>"
+        )
+
+        if kind == "idea":
+            body = (
+                f"💡 <b>Новая идея №{idea.id}</b>\n\n"
+                f"{idea_text}"
+            )
+
+        elif kind == "note":
+            body = (
+                f"💬 <b>Новое дополнение к идее №{idea.id}</b>\n\n"
+                f"{idea_text}\n\n"
+                f"✍️ <b>Текст дополнения:</b>\n\n"
+                f"<blockquote>{escape(item.body)}</blockquote>"
+            )
+
+        elif kind == "link":
+            body = (
+                f"🔗 <b>Новое решение для идеи №{idea.id}</b>\n\n"
+                f"{idea_text}\n\n"
+                f"🚀 <b>Предложенное решение:</b>\n\n"
+                f"<blockquote>{escape(item.body)}</blockquote>"
+            )
+
+        buttons = [
+            InlineKeyboardButton(
+                text=name,
+                callback_data=f"review:{kind}:{key}:{action}"
+            )
+            for name, action in [
+                ("✅ Принять", "open"),
+                ("❌ Отклонить", "fail")
+            ]
+        ]
+
+        await bot.send_message(
+            config.admin_user_tg_id,
+            body,
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[buttons]),
+            disable_web_page_preview=True
+        )
 
 
 async def decide(db, kind, key, status, reason=""):
@@ -64,7 +105,7 @@ async def decide(db, kind, key, status, reason=""):
     }
 
     # Передаём текст дополнения для уведомления автора.
-    if kind == "note":
+    if kind in ("note", "link"):
         data["body"] = item.body
     await queue.lpush("admin_public_moder_queue", json.dumps(data))
     if kind != "idea" and status == "open" and item.author != idea.author:

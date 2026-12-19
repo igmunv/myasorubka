@@ -90,7 +90,7 @@ async def browse(callback: CallbackQuery, db_session: AsyncSession,
     )
     if project is None:
         notice = txt.PROJECTS_NOT_FOUND if page.category else PROJECTS_EMPTY
-        await callback.answer(notice, show_alert=True)
+        await callback.answer(notice, show_alert=False)
         return
     await callback.answer()
     await callback.message.edit_text(
@@ -125,7 +125,7 @@ async def random_project(
             txt.RANDOM_PROJECT_NO_MORE
             if exclude_project_id is not None
             else txt.RANDOM_PROJECT_EMPTY,
-            show_alert=True
+            show_alert=False
         )
         return
 

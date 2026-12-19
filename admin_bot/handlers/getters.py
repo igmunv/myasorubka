@@ -1,4 +1,5 @@
 """Ручная выдача ожидающих заявок из PostgreSQL."""
+import html
 from aiogram import Bot, F, Router
 from aiogram.filters import StateFilter
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
@@ -10,7 +11,7 @@ from .ideas import moderation_form
 from messages import send_user_reg_approval_form, send_project_approval_form
 from shared.config import config
 from shared.db.models.ideas import Idea, IdeaPost, IdeaPostStatus, IdeaProject, IdeaStatus
-from shared.db.models.project import Project, ProjectStatus
+from shared.db.models.project import Project, Category, SubCategory
 from shared.db.models.user import User, UserStatus
 
 getters_router = Router()
@@ -28,7 +29,7 @@ def waiting(kind: str):
     if kind == "profile":
         return select(User.id).where(User.status == UserStatus.WAIT).order_by(User.created_at, User.id)
     if kind == "project":
-        return select(Project.id).where(Project.status == ProjectStatus.WAIT).order_by(Project.created_at, Project.id)
+        return select(Project.id).where(Project.awaiting_review()).order_by(Project.created_at, Project.id)
     if kind == "idea":
         return select(Idea.id).where(Idea.status == IdeaStatus.WAIT).order_by(Idea.id)
     return select(IdeaPost.id).where(
@@ -67,17 +68,48 @@ async def deliver(bot: Bot, session: AsyncSession, kind: str, key: int) -> bool:
     else:
         result = await session.execute(select(Project, version).options(
             selectinload(Project.category), selectinload(Project.sub_category)
-        ).where(Project.id == key, Project.status == ProjectStatus.WAIT))
+        ).where(Project.id == key, Project.awaiting_review()))
         row = result.first()
         if not row:
             return False
         project, revision = row
         binding = await session.get(IdeaProject, project.id)
         idea = await session.get(Idea, binding.idea) if binding else None
+        draft = project.pending_edit
+        previous = ""
+        category, sub = project.category, project.sub_category
+        if draft:
+            category = await session.get(Category, draft["category_id"])
+            sub = await session.get(SubCategory, draft["sub_category_id"])
+            previous = (
+                "🏁 <b>Редактирование проекта после батла</b>\n\n"
+                "⚠️ <b>Проверь, что автор обновляет существующий проект, "
+                "а не заменяет его другим!</b>\n\n"
+                "📌 <b>Текущая версия проекта</b>\n\n"
+                "<blockquote>"
+                f"🔢 <b>{html.escape(project.name)} — {html.escape(project.subtitle)}</b>\n"
+                f"🔗 <b>Ссылка:</b> {html.escape(project.link)}\n\n"
+                f"👉 <b>Суть:</b> {html.escape(project.summ)}\n"
+                f"🔥 <b>Почему круто:</b> {html.escape(project.uniq)}\n\n"
+                f"📁 <b>Категория:</b> {html.escape(project.category.name)}\n"
+                f"🏷️ <b>Подкатегория:</b> {html.escape(project.sub_category.name)}"
+                "</blockquote>\n\n"
+                "✏️ <b>Обновлённая версия проекта</b>\n\n"
+                f"🔗 <b>Ссылка:</b> {html.escape(draft['link'])}\n"
+            )
+        card = draft or vars(project)
+        same_name = await session.scalar(select(Project.id).where(
+            Project.id != project.id, Project.user_id == project.user_id,
+            func.lower(func.trim(Project.name)) == card["name"].strip().lower()
+        ).limit(1))
+        if same_name:
+            previous = f"⚠️ У автора есть одноимённый проект №{same_name}. Проверь дубликат.\n" + previous
         await send_project_approval_form(
-            bot, config.admin_user_tg_id, project.user_id, project.id, project.link, project.name,
-            project.subtitle, project.summ, project.uniq, project.category.name,
-            project.sub_category.name, idea, revision,
+            bot, config.admin_user_tg_id, project.user_id, project.id, card["link"], card["name"],
+            card["subtitle"], card["summ"], card["uniq"],
+            category.name if category else "Удалена",
+            sub.name if sub else "Удалена",
+            idea, revision, previous,
         )
     return True
 

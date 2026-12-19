@@ -48,6 +48,9 @@ async def show_mentorship(
 ) -> None:
     """Открывает раздел Мясного цеха."""
 
+    await callback.answer("секрет")
+    return
+
     is_joined = await is_user_in_waitlist(
         session=db_session,
         user_id=user.id,

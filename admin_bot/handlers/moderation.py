@@ -12,7 +12,8 @@ from states import RegRejectedState, ProjSubmitRejectState
 from shared.config import config
 from shared.keyboards import get_cancel_keyboard, get_main_admin_keyboard
 from shared.db.models.ideas import Idea, IdeaProject, IdeaStatus
-from shared.db.models.project import Project, ProjectStatus
+from shared.db.models.project import Project, ProjectStatus, SubCategory
+from shared.db.requests.project_edits import finish_edit
 from shared.db.models.user import User, UserStatus
 from shared.db.requests.moderation import create_reg_moderation_record, create_proj_moderation_record
 from shared.utils.redis import get_redis_client
@@ -29,9 +30,9 @@ async def current_request(
 ) -> Project | User | None:
     """Повторно проверяем статус и версию под блокировкой строки."""
     model = Project if kind == "reviewp" else User
-    waiting = ProjectStatus.WAIT if model is Project else UserStatus.WAIT
+    waiting = Project.awaiting_review() if model is Project else User.status == UserStatus.WAIT
     return await session.scalar(select(model).where(
-        model.id == key, model.status == waiting, literal_column("xmin::text") == revision
+        model.id == key, waiting, literal_column("xmin::text") == revision
     ).with_for_update().execution_options(populate_existing=True))
 
 
@@ -42,7 +43,14 @@ async def decide_request(
     approved = not reason
     payload = dict(decision="approved" if approved else "rejected", reason=reason)
     author_notice = None
-    if isinstance(item, Project):
+    if isinstance(item, Project) and item.pending_edit:
+        payload.update(_type="project_submit", post_battle_edit=True, user_id=item.user_id,
+                       project_id=item.id, project_name=item.pending_edit["name"],
+                       project_link=item.pending_edit["link"])
+        finish_edit(item, approved)
+        if not approved:
+            await create_proj_moderation_record(session, item.id, reason)
+    elif isinstance(item, Project):
         payload.update(_type="project_submit", user_id=item.user_id, project_id=item.id,
                        project_name=item.name, project_link=item.link)
         item.status = ProjectStatus.READY if approved else ProjectStatus.FAIL
@@ -96,6 +104,11 @@ async def review_request(callback: CallbackQuery, state: FSMContext, db_session:
 
     if action != "approve":
         return await callback.answer(STALE)
+    if isinstance(item, Project) and item.pending_edit:
+        draft = item.pending_edit
+        sub = await db_session.get(SubCategory, draft["sub_category_id"])
+        if not sub or sub.category_id != draft["category_id"]:
+            return await callback.answer("Категория изменилась. Отклони правку.", show_alert=True)
     await decide_request(db_session, item)
     await callback.answer("Одобрено")
     await callback.message.edit_text(callback.message.html_text + "\n\n✅ Одобрено",

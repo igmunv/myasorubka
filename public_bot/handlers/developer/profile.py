@@ -88,6 +88,9 @@ async def format_project_text(project: Project, db_session, total_count, current
     elif project.status == ProjectStatus.ON_BATTLE: status = txt.STATUS_ON_BATTLE
     elif project.status == ProjectStatus.POST_BATTLE: status = txt.STATUS_POST_BATTLE
 
+    if project.pending_edit is not None:
+        status = txt.STATUS_UPDATE_PENDING
+
     category = await db_session.get(Category, project.category_id)
     category_name = category.name if category else txt.UNKNOWN_CATEGORY
 

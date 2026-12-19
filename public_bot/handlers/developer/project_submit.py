@@ -1,4 +1,7 @@
 import logging
+from sqlalchemy import select
+from shared.project_url import link_key
+from shared.db.requests.project_edits import duplicate_link
 from redis.exceptions import RedisError
 from shared.db.requests import ideas as exchange
 from shared.db.models.ideas import IdeaProject
@@ -348,7 +351,7 @@ async def process_name(message: Message, state: FSMContext):
 
 
 @project_submit_router.message(ProjectSubmitState.waiting_for_link)
-async def process_link(message: Message, state: FSMContext):
+async def process_link(message: Message, state: FSMContext, db_session: AsyncSession):
     if not message.text:
         await message.answer(
             txt.MISSING_LINK,
@@ -366,6 +369,10 @@ async def process_link(message: Message, state: FSMContext):
         )
         return
 
+    draft = await state.get_data()
+    exclude = draft.get("project_id") if draft["submit_type"] == "fix" else None
+    if await duplicate_link(db_session, normalized_url, exclude):
+        return await message.answer(txt.DUPLICATE_LINK)
     await state.update_data(link=normalized_url)
     await state.set_state(ProjectSubmitState.waiting_for_subtitle)
     await message.answer(
@@ -467,6 +474,8 @@ async def process_yes_check_confirm(
     """Новая заявка и редактирование проходят один шаг выбора идеи."""
     draft = await state.get_data()
     editing_id = draft["project_id"] if draft["submit_type"] == "fix" else None
+    if draft.get("post_battle"):
+        return await save_project(callback, state, db_session, user, None)
     if await exchange.available(db_session, user.id, editing_id):
         await state.set_state(ProjectSubmitState.idea)
         await state.update_data(idea_prompt=callback.message.message_id)
@@ -516,6 +525,7 @@ async def save_project(
     idea_id: int | None,
 ) -> None:
     """Сохраняем проект и выбранную связь одной транзакцией."""
+    await db_session.execute(select(User.id).where(User.id == user.id).with_for_update())
     user_project_count = await get_user_projects_count(db_session, user_id=callback.from_user.id)
 
     user_data = await state.get_data()
@@ -547,29 +557,39 @@ async def save_project(
     cat = user_data["category_name"]
     scat = user_data["sub_category_name"]
 
+    post_battle = False
+    exclude = user_data.get("project_id") if submit_type == "fix" else None
+    if await duplicate_link(db_session, link, exclude, reserve=True):
+        await state.set_state(ProjectSubmitState.waiting_for_link)
+        await callback.message.edit_text(txt.DUPLICATE_LINK)
+        return await callback.answer()
+
     if submit_type == "fix":
 
         project_id = user_data["project_id"]
 
-        project = await db_session.get(Project, project_id, with_for_update=True)
+        project = await db_session.get(Project, project_id, with_for_update=True, populate_existing=True)
 
         if (not project or project.user_id != callback.from_user.id
-                or project.status not in (ProjectStatus.FAIL, ProjectStatus.READY)):
+                or project.pending_edit is not None
+                or project.status not in (ProjectStatus.FAIL, ProjectStatus.READY, ProjectStatus.POST_BATTLE)
+                or (project.status == ProjectStatus.POST_BATTLE) != bool(user_data.get("post_battle"))):
             await state.clear()
             await callback.message.answer(txt.ERROR, reply_markup=get_main_keyboard_by_user_role(user))
             return
         
-        project.name = name
-        project.link = link
-        project.subtitle = subtitle
-        project.summ = summ
-        project.uniq = uniq
-        project.status = ProjectStatus.WAIT 
-        project.category_id = cat_id
-        project.sub_category_id = scat_id
-
+        post_battle = project.status == ProjectStatus.POST_BATTLE
+        fields = dict(name=name, link=link, subtitle=subtitle, summ=summ, uniq=uniq,
+                      category_id=cat_id, sub_category_id=scat_id)
+        if post_battle:
+            project.pending_edit = fields
+            project.pending_key = link_key(link)
+        else:
+            for field, value in fields.items():
+                setattr(project, field, value)
+            project.status = ProjectStatus.WAIT
         await db_session.flush()
-        
+
     elif submit_type == "new":
 
         project = Project(
@@ -597,15 +617,16 @@ async def save_project(
         await callback.answer()
         return
 
-    # Ответ «Нет» должен снять старую связь до отправки заявки модератору.
-    binding = await db_session.get(IdeaProject, project_id)
-    if binding is not None:
-        if idea_id is None:
-            await db_session.delete(binding)
-        else:
-            binding.idea = idea_id
-    elif idea_id is not None:
-        db_session.add(IdeaProject(project=project_id, idea=idea_id))
+    if not post_battle:
+        # Ответ «Нет» должен снять старую связь до отправки заявки модератору.
+        binding = await db_session.get(IdeaProject, project_id)
+        if binding is not None:
+            if idea_id is None:
+                await db_session.delete(binding)
+            else:
+                binding.idea = idea_id
+        elif idea_id is not None:
+            db_session.add(IdeaProject(project=project_id, idea=idea_id))
 
     # Проект и связь фиксируются вместе до очистки FSM и публикации в Redis.
     await db_session.commit()
@@ -633,7 +654,7 @@ async def save_project(
     await callback.message.delete()
 
     await callback.message.answer(
-        txt.SUBMITTED,
+        txt.EDIT_SUBMITTED if post_battle else txt.SUBMITTED,
         parse_mode="HTML",
         reply_markup=get_main_keyboard_by_user_role(user)
     )
@@ -665,15 +686,21 @@ async def process_project_fix(callback: types.CallbackQuery, state: FSMContext, 
     project_id = int(callback.data.split(":")[1])
     project = await db_session.get(Project, project_id)
 
-    if not project:
+    if not project or project.user_id != callback.from_user.id:
         await callback.answer(txt.PROJECT_NOT_FOUND, show_alert=True)
         return
 
-    if project.user_id == callback.from_user.id and project.status != ProjectStatus.WAIT and project.status != ProjectStatus.ON_BATTLE and project.status != ProjectStatus.POST_BATTLE:
+    if project.pending_edit is not None:
+        return await callback.answer(txt.PENDING_UPDATE, show_alert=True)
+
+    if project.status in (ProjectStatus.FAIL, ProjectStatus.READY, ProjectStatus.POST_BATTLE):
+        post_battle = project.status == ProjectStatus.POST_BATTLE
+        if post_battle:
+            await callback.message.answer(txt.EDIT_POST_BATTLE, parse_mode="HTML")
 
         await state.set_state(ProjectSubmitState.waiting_for_category)
 
-        await state.update_data(submit_type="fix", project_id=project_id)
+        await state.update_data(submit_type="fix", project_id=project_id, post_battle=post_battle)
         
         categories = await get_all_categories(session=db_session);
                     
@@ -698,12 +725,6 @@ async def process_project_fix(callback: types.CallbackQuery, state: FSMContext, 
     elif project.status == ProjectStatus.ON_BATTLE:
         await callback.message.answer(
             txt.EDIT_ON_BATTLE,
-            parse_mode="HTML"
-        )
-
-    elif project.status == ProjectStatus.POST_BATTLE:
-        await callback.message.answer(
-            txt.EDIT_POST_BATTLE,
             parse_mode="HTML"
         )
 
