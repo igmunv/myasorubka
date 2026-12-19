@@ -114,7 +114,7 @@ async def deliver(bot: Bot, session: AsyncSession, kind: str, key: int) -> bool:
     return True
 
 
-@getters_router.message(StateFilter(None), F.text == "📥 Необработанные заявки")
+@getters_router.message(StateFilter(None), F.text == "📥 Заявки")
 async def open_dashboard(message: Message, db_session: AsyncSession) -> None:
     await message.answer("Выбери раздел, чтобы открыть первую заявку на проверке.",
                          reply_markup=await dashboard(db_session))

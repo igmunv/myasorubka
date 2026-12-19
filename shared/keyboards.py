@@ -38,15 +38,20 @@ def get_select_role_keyboard() -> InlineKeyboardMarkup:
 
 
 def get_main_admin_keyboard() -> ReplyKeyboardMarkup:
-    """Возвращает главную админскую клавиатуру"""
+    """Возвращает главную админскую клавиатуру."""
     builder = ReplyKeyboardBuilder()
-    
-    builder.button(text="📥 Необработанные заявки")
+
+    builder.button(text="📥 Заявки")
     builder.button(text="📢 Рассылка")
     builder.button(text="💬 Добавить чат")
-    builder.adjust(1)
+    builder.button(text="🔎 Проверить чаты")
 
-    return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
+    builder.adjust(2, 2)
+
+    return builder.as_markup(
+        resize_keyboard=True,
+        one_time_keyboard=False
+    )
 
 
 def get_cancel_keyboard() -> ReplyKeyboardMarkup:
