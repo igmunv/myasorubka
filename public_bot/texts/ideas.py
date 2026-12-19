@@ -431,7 +431,7 @@ IDEA_APPROVED = (
 
 NOTE_REJECTED = (
     "❌ <b>Твоё дополнение к идее №{idea_id} отклонено</b>\n\n"
-    "<blockquote>{note}</blockquote>\n\n"
+    "{note}\n\n"
     "📋 <b>Причина отклонения:</b>\n"
     "<blockquote>{reason}</blockquote>\n\n"
     "✏️ Учти замечания модератора и отправь дополнение заново."
@@ -439,7 +439,7 @@ NOTE_REJECTED = (
 
 SOLUTION_REJECTED = (
     "❌ <b>Твоё решение для идеи №{idea_id} отклонено</b>\n\n"
-    "<blockquote>{solution}</blockquote>\n\n"
+    "{solution}\n\n"
     "📋 <b>Причина отклонения:</b>\n"
     "<blockquote>{reason}</blockquote>\n\n"
     "✏️ Учти замечания модератора и предложи решение заново."

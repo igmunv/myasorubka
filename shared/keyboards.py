@@ -43,6 +43,7 @@ def get_main_admin_keyboard() -> ReplyKeyboardMarkup:
     
     builder.button(text="📥 Необработанные заявки")
     builder.button(text="📢 Рассылка")
+    builder.button(text="💬 Добавить чат")
     builder.adjust(1)
 
     return builder.as_markup(resize_keyboard=True, one_time_keyboard=False)
