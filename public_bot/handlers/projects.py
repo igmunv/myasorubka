@@ -42,8 +42,13 @@ async def cmd_projects(callback: CallbackQuery, user: User) -> None:
     await callback.answer()
 
     await callback.message.edit_text(
-        text=txt.SELECT_PROJECTS_VIEW,
+        text=(
+            txt.PROJECTS_MENU_DEVELOPER
+            if user.role == UserRole.DEVELOPER
+            else txt.PROJECTS_MENU_USER
+        ),
         reply_markup=get_projects_view_keyboard(user.role),
+        parse_mode="HTML",
     )
 
 

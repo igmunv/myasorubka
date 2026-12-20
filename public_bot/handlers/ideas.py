@@ -335,6 +335,13 @@ async def send(
         await restore_menu(callback.message, user, t.STALE)
         return
 
+    # Выбираем текст уведомления в зависимости от типа заявки.
+    notice = {
+        "idea": t.SAVED_IDEA,
+        "note": t.SAVED_NOTE,
+        "link": t.SAVED_SOLUTION,
+    }[data["kind"]]
+
     # После отправки дополнения возвращаемся к исходной идее.
     if data["kind"] == "note":
         scope = data.get("scope", "all")
@@ -349,8 +356,9 @@ async def send(
 
         if idea:
             await callback.message.answer(
-                t.SENT,
+                notice,
                 reply_markup=get_main_keyboard_by_user_role(user),
+                parse_mode="HTML",
             )
 
             body = t.card(idea)
@@ -367,8 +375,6 @@ async def send(
             return
 
     # После отправки идеи или решения возвращаемся в меню биржи.
-    notice = t.SAVED_IDEA if data["kind"] == "idea" else t.SENT
-
     await restore_menu(callback.message, user, notice)
 
 
@@ -388,7 +394,8 @@ async def posts(
             entry = await repo.first(session, """
                 SELECT body FROM exchange_posts
                 WHERE idea=:idea AND kind='note' AND status='open'
-                ORDER BY id LIMIT 1 OFFSET :offset
+                ORDER BY created_at DESC, id DESC
+                LIMIT 1 OFFSET :offset
             """, idea=idea.id, offset=offset)
             if entry:
                 body = t.note_quote(entry.body)
@@ -412,7 +419,7 @@ async def posts(
 
     label = t.COMMENT if is_note else t.SOLUTION
     add = btn(t.ADD if is_note else t.OFFER, f"add{kind}:{key}")
-    await edit(callback, f"<b>{escape(idea.title)}</b>\n{label}\n\n{body}",
+    await edit(callback, f"<b>{label}</b>\n\n{body}",
                kb(controls, [add], [btn(t.BACK, f"same:{key}")]))
 
 

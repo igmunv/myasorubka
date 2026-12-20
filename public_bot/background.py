@@ -9,6 +9,9 @@ from aiogram import Bot
 from shared.keyboards import get_retry_registration_keyboard, get_fix_project_button, get_my_projects_button
 from shared.utils.redis import get_redis_client
 
+from shared.keyboards import get_ok_keyboard
+from texts import common
+
 
 async def start_notification_worker(bot: Bot):
     
@@ -112,13 +115,14 @@ async def exchange_notification(bot, data):
             markup = kb([btn(t.VIEW, f"project:mine:{data['idea']}:{project_id}")])
         else:
             markup = kb([btn(t.BACK, f"same:mine:{data['idea']}")])
+
     # Уведомление об одобрении дополнения.
-        # Уведомление об одобрении дополнения.
     elif event == "open" and data["kind"] == "note" and data.get("body"):
         body = t.NOTE_APPROVED.format(
             idea_id=data["idea_id"],
             note=t.note_quote(data["body"]),
         )
+        markup = get_ok_keyboard(common.BTN_OK)
 
     # Уведомление об одобрении решения.
     elif event == "open" and data["kind"] == "link" and data.get("body"):
@@ -128,6 +132,7 @@ async def exchange_notification(bot, data):
             idea_id=data["idea_id"],
             solution=t.solution_quote(format_solution(data["body"])),
         )
+        markup = get_ok_keyboard(common.BTN_OK)
 
     # Уведомление об отклонении идеи.
     elif event == "fail" and data["kind"] == "idea":
@@ -137,13 +142,21 @@ async def exchange_notification(bot, data):
             data["reason"],
         )
 
-        # Уведомление об отклонении дополнения.
+        markup = kb([
+            btn(t.RETRY, "new")
+        ])
+
+    # Уведомление об отклонении дополнения.
     elif event == "fail" and data["kind"] == "note" and data.get("body"):
         body = t.NOTE_REJECTED.format(
             idea_id=data["idea_id"],
             note=t.note_quote(data["body"]),
             reason=html.escape(data["reason"]),
         )
+
+        markup = kb([
+            btn(t.RETRY, f"addnote:all:{data['idea_id']}")
+        ])
 
     # Уведомление об отклонении решения.
     elif event == "fail" and data["kind"] == "link" and data.get("body"):
@@ -154,6 +167,10 @@ async def exchange_notification(bot, data):
             solution=t.solution_quote(format_solution(data["body"])),
             reason=html.escape(data["reason"]),
         )
+
+        markup = kb([
+            btn(t.RETRY, f"addlink:all:{data['idea_id']}")
+        ])
 
     # Уведомление автору идеи о новом решении.
     elif event == "updated" and data["kind"] == "link":
@@ -194,6 +211,7 @@ async def exchange_notification(bot, data):
     # Уведомление о новом разработчике.
     elif event == "taken":
         body = t.TAKEN_NOTICE.format(title)
+        markup = get_ok_keyboard(common.BTN_OK)
 
     # Уведомление автору идеи о новом дополнении.
     elif event == "updated" and data["kind"] == "note":
@@ -201,9 +219,12 @@ async def exchange_notification(bot, data):
             title,
             html.escape(data["body"])
         )
+        markup = get_ok_keyboard(common.BTN_OK)
 
+    # Уведомление об одобрении идеи.
     elif event == "open" and data["kind"] == "idea":
         body = t.IDEA_APPROVED.format(title)
+        markup = get_ok_keyboard(common.BTN_OK)
 
     else:
         body = f"{t.KINDS[data['kind']]} · {title}\n"

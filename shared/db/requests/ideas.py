@@ -7,9 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # Один проект может быть и рекомендацией, и авторской реализацией.
 # UNION исключает повтор пары при подсчёте и листании.
 SOLUTION_PROJECTS = """(
-    SELECT idea, project FROM exchange_projects
-    UNION
-    SELECT idea, project FROM exchange_recommendations
+    SELECT idea, project, MAX(created_at) AS created_at
+    FROM (
+        SELECT idea, project, created_at FROM exchange_projects
+        UNION ALL
+        SELECT idea, project, created_at FROM exchange_recommendations
+    ) AS combined
+    GROUP BY idea, project
 )"""
 
 
@@ -164,21 +168,38 @@ async def approved_implementation(
 
 
 async def solution_page(
-    session: AsyncSession, idea_id: int, offset: int, exclude_project: int = 0,
+    session: AsyncSession,
+    idea_id: int,
+    offset: int,
+    exclude_project: int = 0,
 ) -> Row | None:
-    """Одна страница выбора. Вариант из уведомления уже доступен отдельной кнопкой."""
+    """Возвращает решения идеи, начиная с самых новых."""
     return await first(session, f"""
         WITH options AS (
-            SELECT p.id, 'project' AS kind, NULL::text AS body
-            FROM {SOLUTION_PROJECTS} x JOIN projects p ON p.id=x.project
+            SELECT
+                p.id,
+                'project' AS kind,
+                NULL::text AS body,
+                x.created_at
+            FROM {SOLUTION_PROJECTS} x
+            JOIN projects p ON p.id=x.project
             WHERE x.idea=:idea AND p.id != :excluded
               AND p.status IN ('READY','ON_BATTLE','POST_BATTLE')
+
             UNION ALL
-            SELECT id, 'link', body FROM exchange_posts
+
+            SELECT
+                id,
+                'link' AS kind,
+                body,
+                created_at
+            FROM exchange_posts
             WHERE idea=:idea AND status='open' AND kind='link'
         )
-        SELECT *, count(*) OVER () AS total FROM options
-        ORDER BY kind DESC, id DESC LIMIT 1 OFFSET :offset
+        SELECT id, kind, body, count(*) OVER () AS total
+        FROM options
+        ORDER BY created_at DESC, kind DESC, id DESC
+        LIMIT 1 OFFSET :offset
     """, idea=idea_id, excluded=exclude_project, offset=offset)
 
 

@@ -32,3 +32,6 @@ PAGE_COUNTER = '{current}/{total}'
 BTN_PREVIOUS = '◀️'
 BTN_DISABLED = '⛔️'
 BTN_NEXT = '▶️'
+
+
+BTN_OK = "👌 Ок"

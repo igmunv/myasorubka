@@ -63,6 +63,11 @@ class IdeaPost(Base):
     kind = Column(Text, nullable=False)
     body = Column(String(1000), nullable=False)
     token = Column(String(32), unique=True, nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
     status: Mapped[IdeaPostStatus] = mapped_column(
         SQLEnum(IdeaPostStatus, name="exchange_post_status", values_callable=status_values, validate_strings=True),
         server_default=IdeaPostStatus.WAIT.value,
@@ -89,6 +94,11 @@ class IdeaProject(Base):
     __tablename__ = "exchange_projects"
     project = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
     idea = Column(Integer, ForeignKey("exchange_ideas.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
 
 
 class IdeaRecommendation(Base):
@@ -97,3 +107,8 @@ class IdeaRecommendation(Base):
     idea = idea_id()
     project = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True, index=True)
     suggested_by = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"))
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )

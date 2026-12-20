@@ -37,6 +37,17 @@ def get_select_role_keyboard() -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def get_ok_keyboard(text: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+
+    builder.button(
+        text=text,
+        callback_data="dismiss_message"
+    )
+
+    return builder.as_markup()
+
+
 def get_main_admin_keyboard() -> ReplyKeyboardMarkup:
     """Возвращает главную админскую клавиатуру."""
     builder = ReplyKeyboardBuilder()

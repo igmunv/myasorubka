@@ -13,6 +13,9 @@ from shared.keyboards import get_main_keyboard_by_user_role, get_main_keyboard
 
 from shared.db.models.user import User, UserStatus, UserRole
 
+from contextlib import suppress
+from aiogram.exceptions import TelegramBadRequest
+
 
 general_router = Router()
 
@@ -57,6 +60,14 @@ async def cancel(
         text,
         reply_markup=get_main_keyboard(user.role)
     )
+
+
+@general_router.callback_query(F.data == "dismiss_message")
+async def dismiss_message(callback: types.CallbackQuery):
+    await callback.answer()
+
+    with suppress(TelegramBadRequest):
+        await callback.message.delete()
 
 
 @general_router.callback_query(F.data == "noop")
