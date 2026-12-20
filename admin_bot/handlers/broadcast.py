@@ -155,7 +155,7 @@ async def process_yes_test_confirm(callback: types.CallbackQuery, state: FSMCont
             worker_bot=public_bot,
             report_bot=callback.bot,
             reply_markup=None, 
-            keyboard_by_role=True,
+            keyboard_by_role=send_main_keyboard,
             db_session=db_session
         )
     )
