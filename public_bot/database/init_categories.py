@@ -106,11 +106,6 @@ async def sync_categories(session: AsyncSession) -> None:
     """Синхронизирует категории и подкатегории из словаря с базой: создает, обновляет и удаляет лишнее."""
     print("🔄 Синхронизация категорий с базой данных...")
 
-    # 1. Собираем все ID категорий и подкатегорий, которые актуальны в коде (словаре)
-    valid_category_ids = {cat["id"] for cat in CATEGORIES}
-    valid_subcategory_ids = {sub["id"] for cat in CATEGORIES for sub in cat["sub_categories"]}
-
-    # 2. Обрабатываем добавление и обновление существующих категорий
     for cat_data in CATEGORIES:
         category = await session.get(Category, cat_data["id"])
         
@@ -136,20 +131,6 @@ async def sync_categories(session: AsyncSession) -> None:
                 sub_category.name = sub_data["name"]
                 sub_category.desc = sub_data["desc"]
                 sub_category.category_id = cat_data["id"]
-
-    # 3. Удаляем подкатегории, которых больше нет в словаре
-    all_subcategories = await session.execute(select(SubCategory))
-    for sub in all_subcategories.scalars().all():
-        if sub.id not in valid_subcategory_ids:
-            print(f"🗑 Удалена устаревшая подкатегория: {sub.name} (ID: {sub.id})")
-            await session.delete(sub)
-
-    # 4. Удаляем категории, которых больше нет в словаре
-    all_categories = await session.execute(select(Category))
-    for cat in all_categories.scalars().all():
-        if cat.id not in valid_category_ids:
-            print(f"🗑 Удалена устаревшая категория: {cat.name} (ID: {cat.id})")
-            await session.delete(cat)
 
     await session.commit()
     print("✅ Синхронизация завершена успешно!")

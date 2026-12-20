@@ -26,6 +26,16 @@ async def create_battle(
 
     unique_project_ids = list(dict.fromkeys(project_ids))
 
+    # Recheck under lock: the selection may be stale by the time we publish.
+    eligible = await session.scalars(
+        select(Project.id).where(Project.id.in_(unique_project_ids),
+                                 Project.status == ProjectStatus.READY,
+                                 ~Project.battle_links.any())
+        .order_by(Project.id).with_for_update()
+    )
+    if set(eligible) != set(unique_project_ids):
+        raise ValueError("Состав батла устарел. Повтори отбор проектов.")
+
     battle = Battle(
         number=number,
         theme=theme,

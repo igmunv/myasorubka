@@ -17,6 +17,12 @@ class UserStatus(str, enum.Enum):
     READY = "ready" # проверен, может кидать преокты
 
 
+class UserRole(str, enum.Enum):
+    NEW = "new"
+    DEVELOPER = "developer"
+    USER = "user"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -30,6 +36,12 @@ class User(Base):
     status: Mapped[UserStatus] = mapped_column(
         SQLEnum(UserStatus),
         default=UserStatus.NEW,
+        nullable=False
+    )
+
+    role: Mapped[UserRole] = mapped_column(
+        SQLEnum(UserRole),
+        default=UserRole.NEW,
         nullable=False
     )
 

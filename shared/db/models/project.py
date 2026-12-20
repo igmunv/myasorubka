@@ -1,3 +1,6 @@
+from sqlalchemy.orm import validates
+from sqlalchemy.dialects.postgresql import JSONB
+from shared.project_url import link_key
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy import BigInteger, String, ForeignKey, DateTime, func, Text, Enum as SQLEnum
 from shared.db.models.base import Base
@@ -91,3 +94,18 @@ class Project(Base):
     battle_links: Mapped[list["BattleProject"]] = relationship(
         back_populates="project"
     )
+
+    link_key: Mapped[str] = mapped_column(Text, index=True)
+    pending_key: Mapped[str | None] = mapped_column(Text, index=True)
+    pending_edit: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+
+    @validates("link")
+    def normalize_link(self, _, value):
+        self.link_key = link_key(value)
+        return value
+
+    @classmethod
+    def awaiting_review(cls):
+        return (cls.status == ProjectStatus.WAIT) | (
+            (cls.status == ProjectStatus.POST_BATTLE) & cls.pending_edit.is_not(None)
+        )

@@ -17,13 +17,13 @@ from shared.db.requests.user import get_all_user_ids
 
 from aiogram.filters import Filter
 
-from keyboards import get_cancel_keyboard, get_yes_no_keyboard, get_main_admin_keyboard
+from shared.keyboards import get_cancel_keyboard, get_yes_no_keyboard, get_main_admin_keyboard
 
 
 revoke_router = Router()
 
 
-ALLOWED_USER_IDS = [config.superuser_tg_id]
+ALLOWED_USER_IDS = [config.admin_user_tg_id]
 
 
 class IsAllowedUser(Filter):
@@ -34,4 +34,6 @@ class IsAllowedUser(Filter):
 revoke_router.message.filter(IsAllowedUser())
 revoke_router.callback_query.filter(IsAllowedUser())
 
+
+# не реализовано
 

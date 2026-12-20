@@ -1,19 +1,17 @@
+from shared.db.conn import async_session_maker
+from handlers.getters import deliver
+from handlers.ideas import moderation_form
 import asyncio
 import json
 
-import redis.asyncio as aioredis
+from shared.utils.redis import get_redis_client
 
 from aiogram import Bot
 
-from shared.config import config
 
-from messages import send_user_reg_approval_form, send_project_approval_form
-
-
-async def start_moderation_worker(bot: Bot):
-    redis_client = aioredis.from_url(f"redis://default:{config.redis_password.get_secret_value()}@redis:6379/0")
-    ADMIN_CHAT_ID = config.superuser_tg_id
-    
+async def start_moderation_worker(bot: Bot) -> None:
+    """Получаем ID из очереди, а содержимое карточки читаем из базы."""
+    redis_client = get_redis_client()
     print("🟢 Воркер модерации второго бота запущен...")
 
     while True:
@@ -25,30 +23,15 @@ async def start_moderation_worker(bot: Bot):
 
                 _type = data["_type"]
 
-                if _type == "registration":
-                
-                    user_id = data["user_id"]
-                    name = data["name"]
-                    portfolio = data["portfolio"]
-                    about = data["about"]
+                if _type == "exchange":
+                    await moderation_form(bot, data)
+                    continue
 
-                    await send_user_reg_approval_form(bot, ADMIN_CHAT_ID, user_id, name, portfolio, about)
-
-                elif _type == "project_submit":
-
-                    user_id = data["user_id"]
-                    project_id = data["project_id"]
-                    name = data["name"]
-                    link = data["link"]
-                    subtitle = data["subtitle"]
-                    summ = data["summ"]
-                    uniq = data["uniq"]
-                    cat = data["cat"]
-                    scat = data["scat"]
-
-                    await send_project_approval_form(bot, ADMIN_CHAT_ID, user_id, project_id, 
-                                               link, name, subtitle, summ, uniq, cat, scat
-                                               )
+                if _type in ("registration", "project_submit"):
+                    kind = "profile" if _type == "registration" else "project"
+                    key = data["user_id"] if kind == "profile" else data["project_id"]
+                    async with async_session_maker() as session:
+                        await deliver(bot, session, kind, key)
 
         except Exception as e:
             print(f"Ошибка в воркере модерации: {e}")

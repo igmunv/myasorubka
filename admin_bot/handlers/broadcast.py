@@ -12,13 +12,14 @@ from states import BroadcastState
 from shared.config import config
 
 from shared.db.requests.user import get_all_user_ids
+from shared.db.models.user import User
 
 from shared.services.broadcast import run_broadcast
 from shared.services.tasks import start_background_task
 
 from aiogram.filters import Filter
 
-from keyboards import get_cancel_keyboard, get_yes_no_keyboard, get_main_admin_keyboard
+from shared.keyboards import get_cancel_keyboard, get_yes_no_keyboard, get_main_admin_keyboard, get_main_keyboard_by_user_role
 
 import html
 
@@ -26,7 +27,7 @@ import html
 broadcast_router = Router()
 
 
-ALLOWED_USER_IDS = [config.superuser_tg_id]
+ALLOWED_USER_IDS = [config.admin_user_tg_id]
 
 
 class IsAllowedUser(Filter):
@@ -64,6 +65,31 @@ async def handle_broadcast_text_button(message: Message, state: FSMContext, db_s
 @broadcast_router.callback_query(BroadcastState.waiting_for_check, F.data == "confirm_yes")
 async def process_yes_check_confirm(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
 
+    await state.set_state(BroadcastState.waiting_for_quest_send_main_keyboard)
+
+    await callback.message.answer("🕹 <b>Отправлять главную клавиатуру?</b>", reply_markup=get_yes_no_keyboard())
+
+    await callback.answer()
+
+
+@broadcast_router.callback_query(BroadcastState.waiting_for_quest_send_main_keyboard, F.data == "confirm_yes")
+async def process_yes_quest_send_main_keyboard_confirm(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
+    await state.update_data(send_main_keyboard=True)
+    await send_check_message_to_admin(callback, state, db_session)
+
+
+@broadcast_router.callback_query(BroadcastState.waiting_for_quest_send_main_keyboard, F.data == "confirm_no")
+async def process_no_quest_send_main_keyboard_confirm(callback: types.CallbackQuery, state: FSMContext, db_session: AsyncSession):
+    await state.update_data(send_main_keyboard=False)
+    await send_check_message_to_admin(callback, state, db_session)
+
+
+async def send_check_message_to_admin(
+    callback: types.CallbackQuery,
+    state: FSMContext,
+    db_session: AsyncSession,
+) -> None:
+
     await state.set_state(BroadcastState.waiting_for_test_confirm)
 
     user_data = await state.get_data()
@@ -100,6 +126,7 @@ async def process_yes_test_confirm(callback: types.CallbackQuery, state: FSMCont
 
     user_data = await state.get_data()
     text = user_data.get("text")
+    send_main_keyboard = user_data.get("send_main_keyboard")
 
     await state.clear()
 
@@ -126,7 +153,10 @@ async def process_yes_test_confirm(callback: types.CallbackQuery, state: FSMCont
             user_ids=user_ids,
             text=text,
             worker_bot=public_bot,
-            report_bot=callback.bot
+            report_bot=callback.bot,
+            reply_markup=None, 
+            keyboard_by_role=send_main_keyboard,
+            db_session=db_session
         )
     )
 

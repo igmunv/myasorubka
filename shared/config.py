@@ -9,11 +9,12 @@ class Settings(BaseSettings):
     manager_bot_token: SecretStr
     channel_bot_token: SecretStr
 
-    superuser_tg_id: int
-    secret_spons_tg_id: int
+    admin_user_tg_id: int
 
     channel_tg_id: int
     service_channel_tg_id: int
+
+    mentorship_photo_ids: list[str]
 
     postgres_user: SecretStr
     postgres_password: SecretStr
@@ -21,8 +22,12 @@ class Settings(BaseSettings):
     postgres_port: int
     postgres_db: SecretStr
 
+    redis_user: SecretStr
     redis_password: SecretStr
-
+    redis_host: SecretStr
+    redis_port: SecretStr
+    redis_db: SecretStr
+    
     proxy_url: Optional[SecretStr] = None
 
     model_config = SettingsConfigDict(

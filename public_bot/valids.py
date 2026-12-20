@@ -1,3 +1,5 @@
+import texts.validation as txt
+
 import re, validators
 from urllib.parse import urlparse
 import emoji
@@ -6,7 +8,7 @@ import emoji
 INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200d\ufeff\u2800]")
 HORIZONTAL_SPACE_RE = re.compile(r"[^\S\n\r]+")
 HAS_ALNUM_RE = re.compile(r"[a-zA-Zа-яА-ЯёЁ0-9]")
-FORBIDDEN_CHARS_RE = re.compile(r'[^a-zA-Zа-яА-ЯёЁ0-9 \-\(\)!?;"\'«»,./]')
+FORBIDDEN_CHARS_RE = re.compile(r'[^a-zA-Zа-яА-ЯёЁ0-9 \-\(\)!?;"\'«»,./—≈=]')
 LINK_OR_MENTION_RE = re.compile(
     r"(https?://\S+|www\.\S+|t\.me/\S+|@[a-zA-Z0-9_]{3,})",
     re.IGNORECASE,
@@ -29,32 +31,39 @@ def normalize_text(text: str, capitalize_leading_ru: bool = True, ensure_trailin
     return cleaned
 
 
-def validate_text(text: str, min_len: int, max_len: int,forbid_links: bool = True, forbid_emoji: bool = True,) -> str | None:
+def validate_text(
+    text: str,
+    min_len: int,
+    max_len: int,
+    forbid_links: bool = True,
+    forbid_emoji: bool = True,
+    forbid_special_chars: bool = True,
+) -> str | None:
     """
-        Возвращает текст причины отказа для шаблона '❗️ Не могу принять ответ: {reason}\n\nПопробуй ещё раз:'
-        или None, если текст прошёл проверку.
+    Возвращает причину отказа или None,
+    если текст прошёл проверку.
     """
 
     if "\n" in text:
-        return "пиши сплошным текстом без переносов строк"
+        return txt.NO_NEWLINES
 
     if forbid_emoji and emoji.emoji_count(text) > 0:
-        return "убери эмодзи из текста"
+        return txt.NO_EMOJI
 
     if forbid_links and LINK_OR_MENTION_RE.search(text):
-        return "не пиши ссылки и @username здесь — для ссылки есть свой шаг"
+        return txt.NO_LINKS
 
     if not HAS_ALNUM_RE.search(text):
-        return "не увидел ни одной буквы"
+        return txt.LETTERS_REQUIRED
 
-    if FORBIDDEN_CHARS_RE.search(text):
-        return "в тексте есть недопустимые символы"
+    if forbid_special_chars and FORBIDDEN_CHARS_RE.search(text):
+        return txt.INVALID_CHARACTERS
 
     if len(text) < min_len:
-        return f"слишком коротко (минимум {min_len} симв., сейчас {len(text)})"
+        return txt.TOO_SHORT.format(min_len=min_len, length=len(text))
 
     if len(text) > max_len:
-        return f"слишком длинно (максимум {max_len} симв., сейчас {len(text)})" 
+        return txt.TOO_LONG.format(max_len=max_len, length=len(text))
 
     return None
 
@@ -89,17 +98,17 @@ def normalize_url(raw_text: str) -> str:
 def validate_project_url(url: str, max_len: int = 200) -> str | None:
     """Возвращает причину отказа или None, если ссылка валидна."""
     if not url:
-        return "не увидел ссылку"
+        return txt.LINK_REQUIRED
 
     if len(url) > max_len:
-        return f"ссылка слишком длинная (максимум {max_len} симв.)"
+        return txt.LINK_TOO_LONG.format(max_len=max_len)
 
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https"):
-        return "разрешены только ссылки с http:// или https://"
+        return txt.INVALID_SCHEME
 
     if not parsed.netloc or "." not in parsed.netloc:
-        return "некорректный адрес ссылки"
+        return txt.INVALID_URL
 
     try:
         is_valid = bool(validators.url(url))
@@ -107,6 +116,6 @@ def validate_project_url(url: str, max_len: int = 200) -> str | None:
         is_valid = False
 
     if not is_valid:
-        return "некорректный адрес ссылки"
+        return txt.INVALID_URL
 
     return None
