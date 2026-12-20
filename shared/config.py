@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     channel_tg_id: int
     service_channel_tg_id: int
 
+    mentorship_photo_ids: list[str]
+
     postgres_user: SecretStr
     postgres_password: SecretStr
     postgres_host: SecretStr
