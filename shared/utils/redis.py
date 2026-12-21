@@ -13,4 +13,8 @@ def get_redis_url():
 
 
 def get_redis_client():
-    return aioredis.from_url(get_redis_url())
+    return aioredis.from_url(
+        get_redis_url(),
+        socket_timeout=15,
+        socket_connect_timeout=5,
+    )
