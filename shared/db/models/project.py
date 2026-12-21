@@ -2,7 +2,7 @@ from sqlalchemy.orm import validates
 from sqlalchemy.dialects.postgresql import JSONB
 from shared.project_url import link_key
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import BigInteger, String, ForeignKey, DateTime, func, Text, Enum as SQLEnum
+from sqlalchemy import BigInteger, ForeignKey, DateTime, func, Text, Enum as SQLEnum
 from shared.db.models.base import Base
 from datetime import datetime
 import enum
@@ -26,8 +26,8 @@ class Category(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    name: Mapped[str] = mapped_column(String(32), nullable=False)
-    desc: Mapped[str] = mapped_column(String(256), nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    desc: Mapped[str] = mapped_column(Text, nullable=False)
 
     sub_categories: Mapped[list["SubCategory"]] = relationship(
         back_populates="category", cascade="all, delete-orphan"
@@ -43,8 +43,8 @@ class SubCategory(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
 
-    name: Mapped[str] = mapped_column(String(32), nullable=False)
-    desc: Mapped[str] = mapped_column(String(256), nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    desc: Mapped[str] = mapped_column(Text, nullable=False)
 
     category_id: Mapped[int] = mapped_column(
         ForeignKey("categories.id", ondelete="CASCADE"), nullable=False
@@ -62,11 +62,11 @@ class Project(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
 
-    name: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
     link: Mapped[str] = mapped_column(Text, nullable=False)
-    subtitle: Mapped[str] = mapped_column(String(64), nullable=False)
-    summ: Mapped[str] = mapped_column(String(128), nullable=False)
-    uniq: Mapped[str] = mapped_column(String(128), nullable=False)
+    subtitle: Mapped[str] = mapped_column(Text, nullable=False)
+    summ: Mapped[str] = mapped_column(Text, nullable=False)
+    uniq: Mapped[str] = mapped_column(Text, nullable=False)
 
     status: Mapped[ProjectStatus] = mapped_column(
         SQLEnum(ProjectStatus), 

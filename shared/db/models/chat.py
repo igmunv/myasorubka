@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import BigInteger, String, ForeignKey, DateTime, func, Text, Enum as SQLEnum, Integer, Boolean
+from sqlalchemy import ForeignKey, DateTime, func, Text, Enum as SQLEnum, Integer, Boolean
 from shared.db.models.base import Base
 from datetime import datetime
 import enum

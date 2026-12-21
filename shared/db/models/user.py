@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import BigInteger, String, ForeignKey, DateTime, func, Text, Enum as SQLEnum
+from sqlalchemy import BigInteger, ForeignKey, DateTime, func, Text, Enum as SQLEnum
 from shared.db.models.base import Base
 from datetime import datetime
 import enum
@@ -27,11 +27,11 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True) # Telegram ID
-    username: Mapped[Optional[str]] = mapped_column(String(32), nullable=True) # Telegram UserName
+    username: Mapped[Optional[str]] = mapped_column(Text, nullable=True) # Telegram UserName
 
-    name: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     portfolio: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    about: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
+    about: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     status: Mapped[UserStatus] = mapped_column(
         SQLEnum(UserStatus),
