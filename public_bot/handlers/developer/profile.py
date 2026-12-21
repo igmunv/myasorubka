@@ -40,7 +40,8 @@ async def cmd_profile(message: Message, state: FSMContext, db_session: AsyncSess
     await message.answer(
         await txt.get_profile_main_text(user, db_session),
         parse_mode="HTML",
-        reply_markup=get_profile_keyboard(user)
+        reply_markup=get_profile_keyboard(user),
+        disable_web_page_preview=True
     )
 
 
