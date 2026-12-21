@@ -9,6 +9,8 @@ from aiogram import Bot
 from shared.keyboards import get_retry_registration_keyboard, get_fix_project_button, get_my_projects_button
 from shared.utils.redis import get_redis_client
 
+import redis.exceptions as rexc
+
 from shared.keyboards import get_ok_keyboard
 from texts import common
 
@@ -19,7 +21,7 @@ async def start_notification_worker(bot: Bot):
 
     while True:
         try:
-            result = await redis_client.brpop("admin_public_moder_queue", timeout=0)
+            result = await redis_client.brpop("admin_public_moder_queue", timeout=10)
             if result:
                 _, raw_data = result
                 data = json.loads(raw_data.decode("utf-8"))
@@ -81,6 +83,9 @@ async def start_notification_worker(bot: Bot):
                             reply_markup=get_fix_project_button(project_id=project_id),
                             disable_web_page_preview=True
                         )
+
+        except rexc.TimeoutError:
+            pass
                     
         except Exception as e:
             print(f"Ошибка в воркере уведомлений: {e}")
