@@ -22,6 +22,37 @@ class ProjectPage(CallbackData, prefix="pview"):
     index: int = 0
 
 
+class FavoritePage(CallbackData, prefix="fav_page"):
+    index: int = 0
+
+
+class ProjectFavoriteCallback(CallbackData, prefix="proj_fav"):
+    project_id: int
+    add: bool
+    favorite_index: int = -1
+
+
+def get_favorite_button(
+    project_id: int,
+    is_favorite: bool,
+    favorite_index: int = -1,
+) -> InlineKeyboardButton:
+    """Создаёт кнопку добавления или удаления из избранного."""
+
+    return InlineKeyboardButton(
+        text=(
+            txt.BTN_REMOVE_FAVORITE
+            if is_favorite
+            else txt.BTN_ADD_FAVORITE
+        ),
+        callback_data=ProjectFavoriteCallback(
+            project_id=project_id,
+            add=not is_favorite,
+            favorite_index=favorite_index,
+        ).pack(),
+    )
+
+
 def get_projects_view_keyboard(
     user_role: UserRole,
 ) -> InlineKeyboardMarkup:
@@ -29,8 +60,15 @@ def get_projects_view_keyboard(
 
     builder = InlineKeyboardBuilder()
 
-    builder.button(text=txt.BTN_FIND_PROJECT, callback_data="projects:find")
-    builder.button(text=txt.BTN_ALL_PROJECTS, callback_data="projects:all")
+    builder.button(
+        text=txt.BTN_FIND_PROJECT,
+        callback_data="projects:find",
+    )
+
+    builder.button(
+        text=txt.BTN_ALL_PROJECTS,
+        callback_data="projects:all",
+    )
 
     if user_role == UserRole.DEVELOPER:
         builder.button(
@@ -38,7 +76,15 @@ def get_projects_view_keyboard(
             callback_data="profile_projects",
         )
 
-    builder.button(text=txt.BTN_RANDOM, callback_data="projects:random")
+    builder.button(
+        text=txt.BTN_FAVORITES,
+        callback_data=FavoritePage(),
+    )
+
+    builder.button(
+        text=txt.BTN_RANDOM,
+        callback_data="projects:random",
+    )
 
     builder.button(
         text=txt.BTN_BACK_TO_CATALOG,
@@ -46,11 +92,12 @@ def get_projects_view_keyboard(
     )
 
     if user_role == UserRole.DEVELOPER:
-        builder.adjust(1, 2, 1, 1)
+        builder.adjust(1, 2, 2, 1)
     else:
-        builder.adjust(1)
+        builder.adjust(1, 1, 2, 1)
 
     return builder.as_markup()
+
 
 def add_navigation(
     builder: InlineKeyboardBuilder,
@@ -117,33 +164,49 @@ def get_project_categories_keyboard(
 
 
 def get_project_view_keyboard(
-    page: ProjectPage,
+    page: ProjectPage | FavoritePage,
     index: int,
     total: int,
     project_url: str,
+    project_id: int,
+    is_favorite: bool,
 ) -> InlineKeyboardMarkup:
+
     builder = InlineKeyboardBuilder()
+
+    favorite_index = (
+        index if isinstance(page, FavoritePage) else -1
+    )
 
     builder.row(
         InlineKeyboardButton(
             text=txt.BTN_OPEN_PROJECT,
-            url=project_url
-        )
+            url=project_url,
+        ),
+        get_favorite_button(
+            project_id=project_id,
+            is_favorite=is_favorite,
+            favorite_index=favorite_index,
+        ),
     )
 
     add_navigation(
         builder,
         index,
         total,
-        previous=page.model_copy(update={"index": (index - 1) % total}),
-        following=page.model_copy(update={"index": (index + 1) % total}),
+        previous=page.model_copy(
+            update={"index": (index - 1) % total}
+        ),
+        following=page.model_copy(
+            update={"index": (index + 1) % total}
+        ),
         circular=True,
     )
 
     builder.row(
         InlineKeyboardButton(
             text=txt.BTN_PROJECTS_MENU,
-            callback_data="catalog:projects"
+            callback_data="catalog:projects",
         )
     )
 
@@ -161,24 +224,36 @@ class RandomProject(CallbackData, prefix="random_project"):
 def get_random_project_keyboard(
     project_id: int,
     project_link: str,
+    is_favorite: bool,
 ) -> InlineKeyboardMarkup:
+
     builder = InlineKeyboardBuilder()
 
-    builder.button(
-        text=txt.BTN_OPEN_PROJECT,
-        url=project_link
+    builder.row(
+        InlineKeyboardButton(
+            text=txt.BTN_OPEN_PROJECT,
+            url=project_link,
+        ),
+        get_favorite_button(
+            project_id=project_id,
+            is_favorite=is_favorite,
+        ),
     )
 
-    builder.button(
-        text=common.BTN_SPIN,
-        callback_data=RandomProject(project_id=project_id).pack()
+    builder.row(
+        InlineKeyboardButton(
+            text=common.BTN_SPIN,
+            callback_data=RandomProject(
+                project_id=project_id,
+            ).pack(),
+        )
     )
 
-    builder.button(
-        text=txt.BTN_PROJECTS_MENU,
-        callback_data="catalog:projects"
+    builder.row(
+        InlineKeyboardButton(
+            text=txt.BTN_PROJECTS_MENU,
+            callback_data="catalog:projects",
+        )
     )
-
-    builder.adjust(1)
 
     return builder.as_markup()

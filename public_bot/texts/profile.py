@@ -69,6 +69,8 @@ PROJECT_CARD = (
     "<b>🔥 Почему круто:</b> {uniq}\n\n"
     "<b>📁 Категория:</b> {category_name}\n"
     "<b>🏷️ Подкатегория:</b> {sub_category_name}\n\n"
+    "<b>👁 Просмотров:</b> {views_count}\n"
+    "<b>❤️ В избранном:</b> {favorites_count}\n\n"
     "<b>Статус:</b> <i>{status}</i>\n"
 )
 
