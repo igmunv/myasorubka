@@ -26,6 +26,7 @@ from handlers.developer.mentorship import mentorship_router
 from middlewares.db import DbSessionMiddleware
 from middlewares.welcome import WelcomeUserMiddleware
 from middlewares.chat_search import ChatSearchMiddleware
+from middlewares.analytics import AnalyticsMiddleware
 
 from shared.config import config
 from shared.utils.bot import create_bot
@@ -57,6 +58,24 @@ async def main():
     dp.update.middleware(WelcomeUserMiddleware())
 
     dp.message.outer_middleware(ChatSearchMiddleware())
+
+    # Статистика нажатий на разделы
+    analytics = AnalyticsMiddleware()
+
+    # Главное меню
+    profile_router.message.middleware(analytics)
+    settings_router.message.middleware(analytics)
+    catalog_router.message.middleware(analytics)
+
+    # Настройки из профиля
+    settings_router.callback_query.middleware(analytics)
+
+    # Разделы каталога
+    catalog_router.callback_query.middleware(analytics)
+    projects_router.callback_query.middleware(analytics)
+    ideas_router.callback_query.middleware(analytics)
+    mentorship_router.callback_query.middleware(analytics)
+    chats_router.callback_query.middleware(analytics)
 
     dp.include_router(welcome_router)
     
