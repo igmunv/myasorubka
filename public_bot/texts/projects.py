@@ -76,3 +76,20 @@ PAGE_COUNTER = common.PAGE_COUNTER
 RANDOM_PROJECT_EMPTY = PROJECTS_EMPTY
 
 RANDOM_PROJECT_NO_MORE = "😕 Других проектов пока нет..."
+
+
+BTN_FAVORITES = "❤️ Избранное"
+
+BTN_ADD_FAVORITE = "🤍"
+BTN_REMOVE_FAVORITE = "❤️"
+
+FAVORITE_ADDED = "❤️ Проект добавлен в избранное"
+FAVORITE_REMOVED = "💔 Проект удалён из избранного"
+
+FAVORITES_EMPTY = (
+    "🤍 В избранном пока пусто.\n\n"
+    "Нажми на сердечко в карточке проекта, "
+    "чтобы сохранить его здесь."
+)
+
+PROJECT_UNAVAILABLE = "😕 Проект больше недоступен."

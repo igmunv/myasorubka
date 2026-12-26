@@ -17,6 +17,7 @@ from shared.db.models.user import User, UserStatus, UserRole
 from shared.db.models.project import ProjectStatus, Project, Category, SubCategory
 from shared.db.models.moderation import RegistrationModeration, ProjectsModeration
 from shared.db.requests.project import get_user_projects
+from shared.db.requests.project_activity import get_project_statistics
 
 import texts.profile as txt
 
@@ -98,6 +99,11 @@ async def format_project_text(project: Project, db_session, total_count, current
     sub_category = await db_session.get(SubCategory, project.sub_category_id)
     sub_category_name = sub_category.name if sub_category else txt.UNKNOWN_CATEGORY
 
+    views_count, favorites_count = await get_project_statistics(
+        session=db_session,
+        project_id=project.id,
+    )
+
     TEXT = (
         txt.PROJECT_CARD.format(
             link=html.escape(project.link),
@@ -107,6 +113,8 @@ async def format_project_text(project: Project, db_session, total_count, current
             uniq=html.escape(project.uniq),
             category_name=html.escape(category_name),
             sub_category_name=html.escape(sub_category_name),
+            views_count=views_count,
+            favorites_count=favorites_count,
             status=html.escape(status),
         )
     )
